@@ -134,4 +134,5 @@ For the introduction, the server separately gathers up to 5,000 characters of pr
 
 - Page boundaries for 37 tractates come from Sefaria’s [Shape API](https://www.sefaria.org/api/shape/Talmud). The server fetches Hebrew text through [Texts v3](https://developers.sefaria.org/reference/get-v3-texts) and displays the edition and license details Sefaria provides.
 - The page lists only sugyot with at least one segment on the selected page. The server checks segment coverage, continuity, and citation ranges. These checks cannot verify the accuracy of an explanation. Consult the original text when studying.
-- The Nehira logo pairs the [Hebrew wordmark](public/nehira.svg) with an [open book](public/book.svg). See [Artwork](ARTWORK.md) for lettering credits, illustrations and generation prompts.
+- The Nehira logo pairs the [Hebrew wordmark](public/nehira.svg) with an [open book](public/book.svg).
+- See [Artwork and generation prompt](ARTWORK.md) for details about the illustration.
