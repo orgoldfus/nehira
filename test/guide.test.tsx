@@ -12,7 +12,7 @@ import {
   splitLink,
   splitPosition,
 } from '../src/daf/guide.ts'
-import type { GuideLesson } from '../src/study.ts'
+import { topicAt, type GuideLesson } from '../src/study.ts'
 
 const step = (source: number) => ({
   source,
@@ -75,14 +75,23 @@ test('a cross-page lesson keeps local branches and excludes the next amud', () =
   expect(html).toContain('row count2')
 })
 
-test('the regular view preserves either a free passage or the exact diagram node', () => {
-  const list = regularLink({ index: 12 })
-  expect(route(new URL(list, 'https://example.org').hash)).toEqual({
-    ref: 'Berakhot.2a',
-    start: 0,
-    pick: '',
-    resume: 13,
-  })
+test('switching from free reading opens the lesson containing the passage', () => {
+  const topics = [
+    { title: 'א', start: 1, end: 12 },
+    { title: 'ב', start: 13, end: 14 },
+  ]
+  for (const segment of [1, 9, 13, 14]) {
+    const link = regularLink({ index: segment - 1 })
+    const at = route(new URL(link, 'https://example.org').hash)
+    expect(at.ref).toBe('Berakhot.2a')
+    expect(at.start).toBe(segment)
+    expect(at.resume).toBeUndefined()
+    expect(topicAt(topics, at.start)).toBe(topics[segment < 13 ? 0 : 1])
+  }
+  expect(route('#Berakhot.2a/0/segment/9').resume).toBe(9)
+})
+
+test('switching from guided reading preserves the exact diagram node', () => {
   const lessonUrl = regularLink(
     atStep({ ...guide, href: '/index.html#Berakhot.2a/13' }, 1),
   )

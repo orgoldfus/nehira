@@ -267,7 +267,7 @@ function LessonPage({
   const { steps } = position
   const active = split || resume ? position.step : undefined
   const daf = selected && lesson && readerLink(lesson, selected)
-  const readerStep = active ?? steps[0]?.step
+  const readerStep = resume ? active : steps[0]?.step
   const switchHref = lesson && readerStep && readerLink(lesson, readerStep)
   const current = steps.findIndex((entry) => entry.step === active)
   function followStep(index: number) {
@@ -361,7 +361,7 @@ function LessonPage({
         {page.ref === amud && !split && (
           <StudyMode
             active="lesson"
-            href={switchHref || '/daf/index.html?segment=' + topic.start}
+            href={switchHref || '/daf/index.html?segment=' + position.segment}
           />
         )}
         <SaveTopic

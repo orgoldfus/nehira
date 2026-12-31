@@ -80,12 +80,12 @@ export function atSegment(position: Position, index: number): Position {
   return { index }
 }
 
-// Keep the original list and lesson hash prefixes. Two steps can share a
-// segment, so the guided return link needs the step ordinal.
+// Free reading opens the lesson containing the passage. Guided reading
+// also preserves which of several steps citing that passage was selected.
 export function regularLink(position: Position) {
   if (position.guide)
     return position.guide.href + '/step/' + (position.step + 1)
-  return '/index.html#' + amud + '/0/segment/' + (position.index + 1)
+  return splitLink(position.index + 1)
 }
 
 // A link from the printed page can point inside a topic. Lesson links
