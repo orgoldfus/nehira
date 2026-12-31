@@ -1,0 +1,9 @@
+.data/
+.env*
+*.sqlite*
+*.key
+*.pem
+*.log
+dist/
+node_modules/
+.hallmark/

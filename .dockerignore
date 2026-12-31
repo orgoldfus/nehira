@@ -1,0 +1,14 @@
+*
+!package.json
+!bun.lock
+!bunfig.toml
+!index.html
+!tsconfig.json
+!public/
+!src/
+!server/
+.env*
+*.sqlite*
+*.key
+*.pem
+*.log
