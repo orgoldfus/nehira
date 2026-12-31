@@ -12,7 +12,7 @@ env:
 
 jobs:
   app:
-    # main requires these exact status names. Both jobs use mise and Bun.
+    # Keep the check names in sync with branch protection on main.
     name: ${{ matrix.check }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -20,9 +20,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - check: npm run test
+          - check: Test
             task: check
-          - check: npm run build
+          - check: Build
             task: build
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
