@@ -1,6 +1,4 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { randomUUID } from 'node:crypto'
-import type { RequestHandler } from 'express'
 
 type Fields = Record<string, string | number | boolean | undefined>
 type Level = 'info' | 'warn' | 'error'
@@ -60,38 +58,48 @@ export function elapsed(start: number) {
   return Math.round(performance.now() - start)
 }
 
-export const logRequest: RequestHandler = (req, res, next) => {
+export function logRequest(req: Request, handle: () => Promise<Response>) {
   const start = performance.now()
   const context: RequestContext = {
-    id: randomUUID(),
+    id: crypto.randomUUID(),
     summary: {},
     sourceHits: 0,
     openaiCalls: 0,
   }
-  res.setHeader('X-Request-ID', context.id)
-  // The socket can close outside the original async context, including on abort.
-  res.once('close', () =>
-    requests.run(context, () => {
-      const aborted = !res.writableFinished
-      let level: Level = 'info'
-      if (aborted) level = 'warn'
-      else if (res.statusCode >= 500) level = 'error'
-      else if (res.statusCode >= 400) level = 'warn'
-      log(
-        aborted ? 'request.aborted' : 'request.finished',
-        {
-          method: req.method,
-          route: req.route?.path,
-          status: aborted ? undefined : res.statusCode,
-          durationMs: elapsed(start),
-          sourceHits: context.sourceHits,
-          openaiCalls: context.openaiCalls,
-          totalTokens: context.totalTokens,
-          ...context.summary,
-        },
-        level,
-      )
-    }),
-  )
-  requests.run(context, next)
+  function finish(status?: number) {
+    const level = !status
+      ? 'warn'
+      : status >= 500
+        ? 'error'
+        : status >= 400
+          ? 'warn'
+          : 'info'
+    log(
+      status ? 'request.finished' : 'request.aborted',
+      {
+        method: req.method,
+        status,
+        durationMs: elapsed(start),
+        sourceHits: context.sourceHits,
+        openaiCalls: context.openaiCalls,
+        totalTokens: context.totalTokens,
+        ...context.summary,
+      },
+      level,
+    )
+  }
+  return requests.run(context, async () => {
+    // Other callers can still be waiting on the same library operation.
+    const abort = () => requests.run(context, () => finish())
+    req.signal.addEventListener('abort', abort, { once: true })
+    try {
+      const response = await handle()
+      response.headers.set('X-Request-ID', context.id)
+      response.headers.set('Cache-Control', 'no-store')
+      if (!req.signal.aborted) finish(response.status)
+      return response
+    } finally {
+      req.signal.removeEventListener('abort', abort)
+    }
+  })
 }

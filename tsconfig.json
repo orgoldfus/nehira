@@ -9,7 +9,7 @@
     "erasableSyntaxOnly": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
-    "types": ["node", "vite/client"]
+    "types": ["bun"]
   },
   "include": ["server", "src", "test"]
 }

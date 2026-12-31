@@ -7,25 +7,30 @@ on:
 permissions:
   contents: read
 
+env:
+  MISE_VERSION: "2026.12.22"
+
 jobs:
   app:
-    name: npm run ${{ matrix.script }}
+    name: Format, lint, test and build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        script: [test, build]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      # Cache archives so mise verifies their checksums on every install.
+      - &mise-downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-      - run: npm run ${{ matrix.script }}
+          path: ~/.cache/mise/downloads-cas
+          key: mise-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('mise.lock') }}
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          cache: false
+          install_args: --locked
+      - run: mise run ci
 
   secrets:
     name: Secret scan
@@ -36,12 +41,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Install verified Gitleaks release
-        working-directory: ${{ runner.temp }}
-        run: |
-          curl -fsSL --retry 3 -o gitleaks.tar.gz \
-            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
-          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz' | sha256sum -c -
-          tar -xzf gitleaks.tar.gz gitleaks
-      - name: Scan the checked-out commit and its history
-        run: '"$RUNNER_TEMP/gitleaks" git --log-opts="--diff-merges=first-parent HEAD" --redact --verbose .'
+      - *mise-downloads
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          cache: false
+          install_args: --locked --include-task-tools
+      - run: mise run secrets

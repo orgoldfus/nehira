@@ -11,3 +11,11 @@ dist
 *.log
 *.pem
 *.key
+
+# Personal mise overrides and their lockfiles
+mise.local.toml
+mise.local.lock
+mise.*.local.toml
+mise.*.local.lock
+.mise/locks/mise.local/
+.mise/locks/mise.*.local/

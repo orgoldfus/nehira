@@ -54,7 +54,7 @@ export function createLibrary(
     fetchSource,
     mapTopics,
     explain,
-    canGenerate: !!process.env.OPENAI_API_KEY,
+    canGenerate: !!Bun.env.OPENAI_API_KEY,
   },
 ) {
   const sources = new Map<string, Promise<SourcePage>>()

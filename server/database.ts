@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { Database } from 'bun:sqlite'
 import type { AidSource, Lesson, SourcePage, Sugya } from '../src/study.ts'
 import { onPage } from './sugyot.ts'
 
@@ -14,7 +14,7 @@ export function keyOf(topic: Sugya) {
 
 export function openDatabase(path: string) {
   mkdirSync(dirname(path), { recursive: true })
-  const db = new DatabaseSync(path)
+  const db = new Database(path, { strict: true, create: true })
   db.exec(`
     PRAGMA busy_timeout = 5000;
     PRAGMA foreign_keys = ON;
@@ -35,11 +35,13 @@ export function openDatabase(path: string) {
     ) STRICT;
   `)
 
-  const getSource = db.prepare('SELECT data FROM source_pages WHERE ref = ?')
+  const getSource = db.query<{ data: string }, [string]>(
+    'SELECT data FROM source_pages WHERE ref = ?',
+  )
   const insertSource = db.prepare(
     'INSERT INTO source_pages VALUES (?, ?) ON CONFLICT(ref) DO NOTHING',
   )
-  const findTopics = db.prepare(`
+  const findTopics = db.query<{ title: string; parts: string }, [string]>(`
     SELECT title, parts FROM page_sugyot JOIN sugyot ON sugya_id = id WHERE ref = ?
   `)
   const insertTopic = db.prepare(`
@@ -47,7 +49,9 @@ export function openDatabase(path: string) {
     ON CONFLICT(id) DO NOTHING
   `)
   const link = db.prepare('INSERT INTO page_sugyot VALUES (?, ?)')
-  const getLesson = db.prepare('SELECT lesson FROM sugyot WHERE id = ?')
+  const getLesson = db.query<{ lesson: string | null }, [string]>(
+    'SELECT lesson FROM sugyot WHERE id = ?',
+  )
   const updateLesson = db.prepare(
     `UPDATE sugyot SET lesson = ? WHERE id = ? AND
       (lesson IS NULL OR json_type(lesson, '$.aids') IS NULL
@@ -55,48 +59,40 @@ export function openDatabase(path: string) {
   )
 
   // Publish the full map and all its cross-page references together.
-  function saveTopics(topics: Sugya[]) {
-    if (!topics.length) return
-    db.exec('BEGIN IMMEDIATE')
-    try {
-      for (const topic of topics) {
-        const key = keyOf(topic)
-        const inserted = insertTopic.run(
-          key,
-          topic.title,
-          JSON.stringify(topic.parts),
-        )
-        if (inserted.changes) {
-          for (const part of topic.parts) link.run(part.ref, key)
-        }
+  const saveTopics = db.transaction((topics: Sugya[]) => {
+    for (const topic of topics) {
+      const key = keyOf(topic)
+      const inserted = insertTopic.run(
+        key,
+        topic.title,
+        JSON.stringify(topic.parts),
+      )
+      if (inserted.changes) {
+        for (const part of topic.parts) link.run(part.ref, key)
       }
-      db.exec('COMMIT')
-    } catch (error) {
-      db.exec('ROLLBACK')
-      throw error
     }
-  }
+  }).immediate
 
   return {
     close: () => db.close(),
     source(ref: string): SourcePage | undefined {
       const row = getSource.get(ref)
-      if (row) return JSON.parse(String(row.data))
+      if (row) return JSON.parse(row.data)
     },
     saveSource(page: SourcePage) {
       insertSource.run(page.ref, JSON.stringify(page))
     },
     topics(ref: string) {
       const topics = findTopics.all(ref).map((row) => ({
-        title: String(row.title),
-        parts: JSON.parse(String(row.parts)),
+        title: row.title,
+        parts: JSON.parse(row.parts),
       }))
       return onPage(topics, ref)
     },
     saveTopics,
     lesson(key: string): SavedLesson | undefined {
       const row = getLesson.get(key)
-      if (row?.lesson) return JSON.parse(String(row.lesson))
+      if (row?.lesson) return JSON.parse(row.lesson)
     },
     saveLesson(key: string, lesson: SavedLesson) {
       updateLesson.run(JSON.stringify(lesson), key)

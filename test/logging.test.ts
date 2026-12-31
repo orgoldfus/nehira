@@ -1,23 +1,22 @@
-import assert from 'node:assert/strict'
-import { once } from 'node:events'
-import { test } from 'node:test'
-import express from 'express'
+import { expect, test, onTestFinished, vi } from 'bun:test'
 import { openDatabase } from '../server/database.ts'
 import { createLibrary } from '../server/library.ts'
-import { logRequest, summarize } from '../server/logging.ts'
+import { serve } from '../server/index.ts'
 
-test('API logs correlate usage, cache hits and failures without logging private content', async (t) => {
+test('API logs correlate usage, cache hits and failures without logging private content', async () => {
   const logs: string[] = []
   for (const method of ['log', 'warn', 'error'] as const)
-    t.mock.method(console, method, (line: string) => logs.push(line))
-  const key = process.env.OPENAI_API_KEY
-  process.env.OPENAI_API_KEY = 'sk-private-test'
-  t.after(() => {
-    if (key === undefined) delete process.env.OPENAI_API_KEY
-    else process.env.OPENAI_API_KEY = key
+    vi.spyOn(console, method).mockImplementation((line: string) => {
+      logs.push(line)
+    })
+  vi.stubEnv('OPENAI_API_KEY', 'sk-private-test')
+  onTestFinished(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
   })
   const db = openDatabase(':memory:')
-  t.after(db.close)
+  onTestFinished(db.close)
   const ref = 'Shabbat.8a'
   db.saveSource({
     ref,
@@ -34,7 +33,7 @@ test('API logs correlate usage, cache hits and failures without logging private 
   const library = createLibrary(db)
   const request = globalThis.fetch
   let calls = 0
-  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     if (String(url).includes('www.sefaria.org')) {
       const text = String(url).includes('Rashi_on_')
         ? [['private-rashi'], []]
@@ -93,43 +92,26 @@ test('API logs correlate usage, cache hits and failures without logging private 
       ],
     })
   })
-  const app = express()
-  app.get('/api/:start', logRequest, async (req, res) => {
-    summarize({ ref })
-    try {
-      await library.readLesson(ref, Number(req.params.start))
-      res.sendStatus(200)
-    } catch {
-      res.sendStatus(502)
-    }
-  })
-  const server = app.listen(0, '127.0.0.1')
-  t.after(() => {
-    server.close()
-  })
-  await once(server, 'listening')
-  const address = server.address()
-  assert.ok(address && typeof address === 'object')
+  const server = serve(library, 0, true)
+  onTestFinished(() => server.stop(true))
   const read = (start: number) =>
     request(
-      'http://127.0.0.1:' +
-        address.port +
-        '/api/' +
-        start +
-        '?secret=private-query',
+      new URL(
+        '/api/lesson/' + ref + '/' + start + '?secret=private-query',
+        server.url,
+      ),
       { headers: { authorization: 'Bearer private-auth' } },
     )
   const first = await read(1)
   const [cached, failed] = await Promise.all([read(1), read(2)])
-  assert.deepEqual(
-    [first.status, cached.status, failed.status],
-    [200, 200, 502],
-  )
-  assert.equal(calls, 4)
-  assert.doesNotMatch(logs.join(''), /private-|instructions|Bearer/)
+  expect([first.status, cached.status, failed.status]).toStrictEqual([
+    200, 200, 502,
+  ])
+  expect(calls).toBe(4)
+  expect(logs.join('')).not.toMatch(/private-|instructions|Bearer/)
   function event(response: Response, name: string, operation?: string) {
     const id = response.headers.get('x-request-id')
-    assert.ok(id)
+    expect(id).toBeTruthy()
     const matches = logs
       .map((line) => JSON.parse(line))
       .filter(
@@ -138,25 +120,25 @@ test('API logs correlate usage, cache hits and failures without logging private 
           entry.event === name &&
           (!operation || entry.operation === operation),
       )
-    assert.equal(matches.length, 1, name)
+    expect(matches.length, name).toBe(1)
     return matches[0]
   }
   const usage = event(first, 'openai.finished', 'explain')
-  assert.equal(event(first, 'openai.finished', 'diagram').totalTokens, 50)
-  assert.equal(usage.operation, 'explain')
-  assert.equal(usage.cachedInputTokens, 10)
-  assert.equal(usage.reasoningTokens, 5)
+  expect(event(first, 'openai.finished', 'diagram').totalTokens).toBe(50)
+  expect(usage.operation).toBe('explain')
+  expect(usage.cachedInputTokens).toBe(10)
+  expect(usage.reasoningTokens).toBe(5)
   const generated = event(first, 'request.finished')
-  assert.equal(generated.totalTokens, 100)
-  assert.equal(generated.lessonCache, 'miss')
-  assert.equal(generated.openaiCalls, 2)
+  expect(generated.totalTokens).toBe(100)
+  expect(generated.lessonCache).toBe('miss')
+  expect(generated.openaiCalls).toBe(2)
   const hit = event(cached, 'request.finished')
-  assert.equal(hit.lessonCache, 'hit')
-  assert.equal(hit.openaiCalls, 0)
-  assert.equal(hit.sourceHits, 1)
-  assert.ok(hit.durationMs >= 0)
-  assert.equal(event(failed, 'request.finished').status, 502)
+  expect(hit.lessonCache).toBe('hit')
+  expect(hit.openaiCalls).toBe(0)
+  expect(hit.sourceHits).toBe(1)
+  expect(hit.durationMs >= 0).toBeTruthy()
+  expect(event(failed, 'request.finished').status).toBe(502)
   const error = event(failed, 'openai.failed')
-  assert.equal(error.upstreamStatus, 429)
-  assert.equal(error.code, 'rate_limit_exceeded')
+  expect(error.upstreamStatus).toBe(429)
+  expect(error.code).toBe('rate_limit_exceeded')
 })

@@ -1,0 +1,58 @@
+# Includes the lockfile fix for task-specific tools such as Gitleaks.
+min_version = "2026.12.22"
+
+[tool_config]
+locked = true
+
+[tools]
+bun = "1.5.0"
+
+[tasks.setup]
+description = "Install the dependencies recorded in bun.lock"
+run = "bun install --frozen-lockfile"
+
+[tasks.dev]
+description = "Start the local development server with live reload"
+depends = ["setup"]
+run = "bun run dev"
+
+[tasks.build]
+description = "Type-check the project and build the browser assets in dist/"
+depends = ["setup"]
+run = "bun run build"
+
+[tasks.start]
+description = "Serve the production build created by mise run build"
+run = "bun run start"
+
+[tasks.test]
+description = "Run the Bun tests with mocked external services"
+depends = ["setup"]
+run = "bun --no-env-file run test"
+
+[tasks.typecheck]
+description = "Check the client, server and test types"
+depends = ["setup"]
+run = "bun run typecheck"
+
+[tasks.lint]
+description = "Lint the client, server and tests"
+run = "bun lint src server test"
+
+[tasks.format-check]
+description = "Check the source and mise configuration formatting"
+run = ["bun fmt --check src server test", "mise fmt --check"]
+
+[tasks.format]
+description = "Format the source and mise configuration"
+run = ["bun run format", "mise fmt"]
+
+[tasks.ci]
+description = "Validate mise tasks and run the application checks and build"
+depends = ["format-check", "lint", "test", "build"]
+run = "mise tasks validate"
+
+[tasks.secrets]
+description = "Scan Git history for secrets with redacted output"
+tools = { gitleaks = "8.30.1" }
+run = 'gitleaks git --log-opts="--diff-merges=first-parent HEAD" --redact --verbose .'

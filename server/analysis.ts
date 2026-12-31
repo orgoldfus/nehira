@@ -60,7 +60,7 @@ async function ask<T extends z.ZodObject>(
   context: string[] = [],
   aids: Aid[] = [],
 ) {
-  const model = process.env.OPENAI_MODEL || 'gpt-5-mini'
+  const model = Bun.env.OPENAI_MODEL || 'gpt-5-mini'
   const effort = 'medium'
   const details = { operation, model, effort, ref, segments: lines.length }
   const started = performance.now()

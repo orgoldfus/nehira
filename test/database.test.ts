@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { expect, test, onTestFinished } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -23,12 +22,13 @@ async function fetchSource(ref: string) {
     license: 'test',
   }
 }
-const never = async (): Promise<never> =>
-  assert.fail('Unexpected external request')
+const never = async (): Promise<never> => {
+  throw Error('Unexpected external request')
+}
 
-test('a fresh database has no preloaded lessons or mappings', async (t) => {
+test('a fresh database has no preloaded lessons or mappings', async () => {
   const db = openDatabase(':memory:')
-  t.after(db.close)
+  onTestFinished(db.close)
   const library = createLibrary(db, {
     canGenerate: false,
     fetchSource,
@@ -42,17 +42,17 @@ test('a fresh database has no preloaded lessons or mappings', async (t) => {
     'Bava_Metzia.2a',
   ]) {
     const page = await library.readPage(ref)
-    assert.deepEqual(page.topics, [])
-    assert.equal(page.incomplete, true)
-    assert.equal(await library.readLesson(ref, 1), undefined)
+    expect(page.topics).toStrictEqual([])
+    expect(page.incomplete).toBe(true)
+    expect(await library.readLesson(ref, 1)).toBe(undefined)
   }
 })
 
-test('a cross-page map and one shared lesson survive reopens with no external service', async (t) => {
+test('a cross-page map and one shared lesson survive reopens with no external service', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'nehira-'))
   const path = join(dir, 'library.sqlite')
   let db = openDatabase(path)
-  t.after(() => {
+  onTestFinished(() => {
     db.close()
     rmSync(dir, { recursive: true })
   })
@@ -79,11 +79,11 @@ test('a cross-page map and one shared lesson survive reopens with no external se
     library.readPage('Shabbat.8a'),
     library.readPage('Shabbat.8a'),
   ])
-  assert.deepEqual(page, other)
-  assert.equal(page.incomplete, false)
-  assert.equal(maps, 1)
-  assert.equal(reads, 3)
-  assert.equal(db.lesson('Shabbat.7b:4'), undefined)
+  expect(page).toStrictEqual(other)
+  expect(page.incomplete).toBe(false)
+  expect(maps).toBe(1)
+  expect(reads).toBe(3)
+  expect(db.lesson('Shabbat.7b:4')).toBe(undefined)
   db.saveSource(await fetchSource('Shabbat.7a'))
   db.saveSource(await fetchSource('Shabbat.6b'))
   for (const amud of ['7b', '8a', '8b']) {
@@ -97,31 +97,31 @@ test('a cross-page map and one shared lesson survive reopens with no external se
     fetchSource: never,
     mapTopics: never,
     explain: async (_ref, lines, range, context, aids) => {
-      assert.equal(aids?.length, 6)
-      assert.equal(range.start, 1)
-      assert.equal(range.end, 7)
-      assert.equal(lines[0], 'Shabbat.7b.4')
-      assert.equal(context?.[0], 'Shabbat.6b.1')
-      assert.equal(context?.at(-1), 'Shabbat.7b.3')
+      expect(aids?.length).toBe(6)
+      expect(range.start).toBe(1)
+      expect(range.end).toBe(7)
+      expect(lines[0]).toBe('Shabbat.7b.4')
+      expect(context?.[0]).toBe('Shabbat.6b.1')
+      expect(context?.at(-1)).toBe('Shabbat.7b.3')
       lessons++
-      assert.equal(lines.length, 7)
+      expect(lines.length).toBe(7)
       return result
     },
   })
-  assert.deepEqual(await library.readPage('Shabbat.8a'), page)
+  expect(await library.readPage('Shabbat.8a')).toStrictEqual(page)
   const [a, b, c] = await Promise.all([
     library.readLesson('Shabbat.8a', 1),
     library.readLesson('Shabbat.7b', 4),
     library.readLesson('Shabbat.8b', 1),
   ])
-  assert.equal(lessons, 1)
-  assert.equal(a?.summary, result.summary)
-  assert.deepEqual(a?.expanded, result.expanded)
-  assert.deepEqual(a, b)
-  assert.deepEqual(b, c)
-  assert.equal(a?.sources.length, 3)
-  assert.deepEqual(await library.readLesson('Shabbat.8b', 1), a)
-  assert.equal(lessons, 1)
+  expect(lessons).toBe(1)
+  expect(a?.summary).toBe(result.summary)
+  expect(a?.expanded).toStrictEqual(result.expanded)
+  expect(a).toStrictEqual(b)
+  expect(b).toStrictEqual(c)
+  expect(a?.sources.length).toBe(3)
+  expect(await library.readLesson('Shabbat.8b', 1)).toStrictEqual(a)
+  expect(lessons).toBe(1)
   db.close()
   db = openDatabase(path)
   library = createLibrary(db, {
@@ -130,14 +130,14 @@ test('a cross-page map and one shared lesson survive reopens with no external se
     mapTopics: never,
     explain: never,
   })
-  assert.deepEqual(await library.readPage('Shabbat.8a'), page)
-  assert.deepEqual(await library.readLesson('Shabbat.7b', 4), a)
-  assert.equal((await library.readPage('Shabbat.8b')).incomplete, true)
+  expect(await library.readPage('Shabbat.8a')).toStrictEqual(page)
+  expect(await library.readLesson('Shabbat.7b', 4)).toStrictEqual(a)
+  expect((await library.readPage('Shabbat.8b')).incomplete).toBe(true)
 })
 
-test('a partial neighbouring page only generates its missing range', async (t) => {
+test('a partial neighbouring page only generates its missing range', async () => {
   const db = openDatabase(':memory:')
-  t.after(db.close)
+  onTestFinished(db.close)
   db.saveTopics([
     {
       title: 'המשך',
@@ -152,7 +152,7 @@ test('a partial neighbouring page only generates its missing range', async (t) =
     fetchSource,
     explain: never,
     mapTopics: async (_, lines) => {
-      assert.equal(lines[0], 'Shabbat.8a.3')
+      expect(lines[0]).toBe('Shabbat.8a.3')
       return [
         { start: 1, end: 2, title: 'עוד' },
         { start: 3, end: 6, title: 'אחר' },
@@ -160,16 +160,13 @@ test('a partial neighbouring page only generates its missing range', async (t) =
     },
   })
   const page = await library.readPage('Shabbat.8a')
-  assert.equal(page.incomplete, false)
-  assert.deepEqual(
-    page.topics.map((t) => t.title),
-    ['המשך', 'עוד'],
-  )
+  expect(page.incomplete).toBe(false)
+  expect(page.topics.map((t) => t.title)).toStrictEqual(['המשך', 'עוד'])
 })
 
-test('failed reads, incomplete maps and invalid explanations can be retried', async (t) => {
+test('failed reads, incomplete maps and invalid explanations can be retried', async () => {
   const db = openDatabase(':memory:')
-  t.after(db.close)
+  onTestFinished(db.close)
   let fail = true,
     firstMap = true,
     firstLesson = true
@@ -198,38 +195,37 @@ test('failed reads, incomplete maps and invalid explanations can be retried', as
       return result
     },
   })
-  await assert.rejects(library.readPage('Shabbat.8a'), /offline/)
-  assert.equal(db.source('Shabbat.8a'), undefined)
+  await expect(library.readPage('Shabbat.8a')).rejects.toThrow(/offline/)
+  expect(db.source('Shabbat.8a')).toBe(undefined)
   fail = false
   const partial = await library.readPage('Shabbat.8a')
-  assert.ok(partial.warning)
-  assert.equal(db.topics('Shabbat.8a').length, 0)
-  assert.equal((await library.readPage('Shabbat.8a')).incomplete, false)
-  await assert.rejects(library.readLesson('Shabbat.8a', 1))
-  assert.equal(db.lesson('Shabbat.8a:1'), undefined)
-  assert.equal(
-    (await library.readLesson('Shabbat.8a', 1))?.summary,
+  expect(partial.warning).toBeTruthy()
+  expect(db.topics('Shabbat.8a').length).toBe(0)
+  expect((await library.readPage('Shabbat.8a')).incomplete).toBe(false)
+  await expect(library.readLesson('Shabbat.8a', 1)).rejects.toThrow()
+  expect(db.lesson('Shabbat.8a:1')).toBe(undefined)
+  expect((await library.readLesson('Shabbat.8a', 1))?.summary).toBe(
     result.summary,
   )
 })
 
-test('the entire batch rolls back if a page link cannot be written', (t) => {
+test('the entire batch rolls back if a page link cannot be written', () => {
   const db = openDatabase(':memory:')
-  t.after(db.close)
+  onTestFinished(db.close)
   const part = { ref: 'Shabbat.8a', start: 1, end: 2 }
   const bad = { ...part, start: 3, end: 4 }
-  assert.throws(() =>
+  expect(() =>
     db.saveTopics([
       { title: 'A', parts: [part] },
       { title: 'B', parts: [bad, bad] },
     ]),
-  )
-  assert.deepEqual(db.topics(part.ref), [])
+  ).toThrow()
+  expect(db.topics(part.ref)).toStrictEqual([])
 })
 
-test('legacy lessons keep their diagram and refresh prose only after a commentary arrives', async (t) => {
+test('legacy lessons keep their diagram and refresh prose only after a commentary arrives', async () => {
   const db = openDatabase(':memory:')
-  t.after(db.close)
+  onTestFinished(db.close)
   const ref = 'Berakhot.2a'
   const key = ref + ':1'
   db.saveSource(await fetchSource(ref))
@@ -247,28 +243,24 @@ test('legacy lessons keep their diagram and refresh prose only after a commentar
     explain: async (_, _lines, _range, _context, aids, rows) => {
       calls++
       if (calls === 1) throw Error('temporary failure')
-      assert.deepEqual(rows, result.rows)
+      expect(rows).toStrictEqual(result.rows)
       return { ...result, summary: 'פירושים ' + aids?.length }
     },
   })
   const read = () => library.readLesson(ref, 1)
-  assert.equal((await read())?.summary, result.summary)
-  assert.deepEqual(db.lesson(key), result)
-  assert.equal((await read())?.summary, 'פירושים 1')
-  assert.deepEqual(
-    (await read())?.aids?.map((a) => a.name),
-    ['ביאור שטיינזלץ'],
-  )
-  assert.equal(calls, 2)
+  expect((await read())?.summary).toBe(result.summary)
+  expect(db.lesson(key)).toStrictEqual(result)
+  expect((await read())?.summary).toBe('פירושים 1')
+  expect((await read())?.aids?.map((a) => a.name)).toStrictEqual([
+    'ביאור שטיינזלץ',
+  ])
+  expect(calls).toBe(2)
   offline = false
   const updated = await read()
-  assert.equal(updated?.summary, 'פירושים 2')
-  assert.deepEqual(updated?.rows, result.rows)
-  assert.deepEqual(
-    updated?.sources.map((s) => s.ref),
-    [ref],
-  )
-  assert.deepEqual(await read(), updated)
-  assert.equal(calls, 3)
-  assert.equal(db.lesson(key)?.retryAids, false)
+  expect(updated?.summary).toBe('פירושים 2')
+  expect(updated?.rows).toStrictEqual(result.rows)
+  expect(updated?.sources.map((s) => s.ref)).toStrictEqual([ref])
+  expect(await read()).toStrictEqual(updated)
+  expect(calls).toBe(3)
+  expect(db.lesson(key)?.retryAids).toBe(false)
 })
