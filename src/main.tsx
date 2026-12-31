@@ -14,10 +14,6 @@ import {
   ChevronRight,
   ArrowUpLeft,
   CircleHelp,
-  Users,
-  MessageCircleQuestion,
-  Lightbulb,
-  ScrollText,
   X,
   Trash2,
   LibraryBig,
@@ -36,12 +32,13 @@ import {
   locationOf,
   pages,
   sourceUrl,
-  type Lesson,
   type Page,
   type Step,
   type PageTopic,
 } from './study.ts'
 import { BookPicker, ProjectCredit } from './Picker.tsx'
+import { Diagram } from './Diagram.tsx'
+import { readerLink } from './daf/guide.ts'
 import { route } from './navigation.ts'
 
 function go(ref: string, start = 0) {
@@ -186,84 +183,6 @@ function Status({
     </div>
   )
 }
-function Connector({
-  count,
-  merge = false,
-}: {
-  count: number
-  merge?: boolean
-}) {
-  return (
-    <div className={'connector ' + (merge ? 'merge' : '')} aria-hidden="true">
-      {count > 1 && (
-        <div className="fork" style={{ width: 100 - 100 / count + '%' }} />
-      )}
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className={'stem ' + (count === 2 ? 'pair' : '')}>
-          <i />
-        </div>
-      ))}
-    </div>
-  )
-}
-function Diagram({
-  lesson,
-  show,
-}: {
-  lesson: Lesson
-  show: (s: Step) => void
-}) {
-  return (
-    <div className="diagram">
-      {lesson.rows.map((row, i) => {
-        const previous = lesson.rows[i - 1]?.length
-        return (
-          <React.Fragment key={i}>
-            {previous > 1 && <Connector count={previous} merge />}
-            {i > 0 && (previous === 1 || row.length > 1) && (
-              <Connector count={row.length} />
-            )}
-            <div className={'row count' + row.length}>
-              {row.map((s, j) => {
-                const many = row.length > 1
-                const Icon = many
-                  ? Users
-                  : i === 0
-                    ? BookOpen
-                    : s.label === 'מעשה'
-                      ? ScrollText
-                      : /שאלה|קושיה/.test(s.label)
-                        ? MessageCircleQuestion
-                        : Lightbulb
-                const variant = many
-                  ? 'v' + j
-                  : !i
-                    ? 'root'
-                    : Icon === Lightbulb
-                      ? 'answer'
-                      : 'plain'
-                return (
-                  <div className="slot" key={j}>
-                    <button
-                      className={'node ' + variant}
-                      onClick={() => show(s)}
-                    >
-                      <span>
-                        <Icon />
-                        {s.label}
-                      </span>
-                      <strong>{s.title}</strong>
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          </React.Fragment>
-        )
-      })}
-    </div>
-  )
-}
 type Bookmarks = {
   saved: Saved[]
   persist: (items: Saved[]) => void
@@ -327,6 +246,7 @@ function LessonPage({
   const first = locationOf(topic.parts[0].ref)
   const last = locationOf(topic.parts.at(-1)!.ref)
   const source = selected && lesson && citation(lesson.sources, selected.source)
+  const daf = selected && lesson && readerLink(lesson, selected)
   return (
     <main
       className="lesson-page"
@@ -427,6 +347,11 @@ function LessonPage({
           <h2 id="dialog-title">{selected.title}</h2>
           <p>{selected.detail}</p>
           <blockquote>{source.text}</blockquote>
+          {daf && (
+            <a className="show-daf" href={daf}>
+              <BookOpen /> הצגה בצורת הדף
+            </a>
+          )}
           <a
             target="_blank"
             rel="noreferrer"

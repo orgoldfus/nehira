@@ -76,8 +76,7 @@ header {
 .topic-list li,
 .lesson-actions,
 .saved,
-.status,
-.node span {
+.status {
   display: flex;
   align-items: center;
 }
@@ -533,158 +532,6 @@ body:has(dialog[open]) {
   padding: 16px 0;
   border-top: 1px solid var(--line);
 }
-.diagram {
-  padding: 12px 24px 30px;
-  --wire: #92a6b8;
-}
-.slot {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.row,
-.connector {
-  display: flex;
-  max-width: 920px;
-  margin: auto;
-}
-.slot {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  padding: 0 10px;
-}
-.node {
-  flex-direction: column;
-  gap: 5px;
-  background: var(--tint, #fff);
-  border: 1px solid var(--border, #c6d4df);
-  box-shadow: 0 2px 3px #23446309;
-  border-radius: 12px;
-  padding: 13px 19px;
-  min-height: 87px;
-  width: min(100%, 420px);
-}
-.node:hover:not(:disabled) {
-  box-shadow: 0 3px 12px #24395218;
-  border-color: var(--accent, #5b7994);
-  color: inherit;
-}
-.node span {
-  font-size: 16px;
-  font-weight: 620;
-  gap: 7px;
-  color: var(--accent, #395e83);
-}
-.node strong {
-  font-size: 17px;
-  font-weight: 500;
-  line-height: 1.45;
-}
-.root {
-  background: var(--navy);
-  color: white;
-  border-color: var(--navy);
-  width: min(100%, 398px);
-  box-shadow: 0 3px 6px #18355020;
-}
-.root:hover:not(:disabled) {
-  background: #214c71;
-  color: white;
-}
-.root span {
-  color: #ffe1a9;
-  font-size: 15px;
-}
-.root strong {
-  font-size: 20px;
-  font-weight: 550;
-}
-
-.v0,
-.v1,
-.v2 {
-  --accent: #284f6d;
-  --tint: #f3f7fa;
-  --border: #c7d5e1;
-}
-.answer {
-  --accent: #346957;
-  --tint: #f1f8f4;
-  --border: #bdd7cb;
-}
-:is(.v0, .v1, .v2) span {
-  font-size: 18px;
-  font-weight: 650;
-}
-.count2 .node,
-.count3 .node {
-  padding: 14px 9px;
-  min-height: 95px;
-}
-.connector {
-  position: relative;
-  height: 42px;
-}
-.connector:has(.fork) {
-  height: 55px;
-}
-.stem {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  position: relative;
-}
-.stem:before,
-.connector:has(.pair):before {
-  position: absolute;
-  content: '';
-  width: 1.5px;
-  inset-block: 0;
-  background: var(--wire);
-  left: calc(50% - 0.75px);
-}
-.stem i,
-.merge:after {
-  position: absolute;
-  bottom: 2px;
-  width: 8px;
-  height: 8px;
-  border: solid var(--wire);
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
-}
-.fork {
-  height: 50%;
-  position: absolute;
-  inset-block-start: 50%;
-  left: 50%;
-  transform: translateX(-50%);
-  border: 1.5px solid var(--wire);
-  border-bottom: none;
-  border-radius: 10px 10px 0 0;
-}
-.fork + .stem:before,
-.fork ~ .stem:last-child:before {
-  display: none;
-}
-.connector:has(.pair):before {
-  bottom: 50%;
-}
-.merge {
-  transform: scaleY(-1);
-}
-.merge i {
-  display: none;
-}
-.merge:after {
-  content: '';
-  top: 2px;
-  left: calc(50% - 4px);
-  transform: rotate(225deg);
-}
-.merge:has(+ .connector):after {
-  display: none;
-}
 dialog {
   color: var(--ink);
   width: min(520px, 92vw);
@@ -1006,44 +853,6 @@ dialog a {
   .lesson-text p {
     font-size: 16px;
   }
-  .diagram {
-    padding: 21px 6px;
-  }
-  .slot {
-    padding: 0 3px;
-  }
-  .node {
-    padding: 10px;
-    min-height: 74px;
-  }
-  .node strong {
-    font-size: 16px;
-  }
-  .root strong {
-    font-size: 17px;
-  }
-  .count3 .node,
-  .count2 .node {
-    padding: 10px 3px;
-    justify-content: flex-start;
-    gap: 6px;
-  }
-  .count3 .node span,
-  .count2 .node span {
-    flex-direction: column;
-    font-size: 15px;
-    gap: 4px;
-  }
-  .count3 .node strong,
-  .count2 .node strong {
-    font-size: 14px;
-  }
-  .connector:has(.fork) {
-    height: 38px;
-  }
-  .connector {
-    height: 32px;
-  }
   dialog section {
     padding: 24px;
   }
@@ -1074,4 +883,14 @@ dialog a {
     width: 61px;
     height: 61px;
   }
+}
+
+dialog a.show-daf {
+  display: flex;
+  justify-content: center;
+  background: var(--navy);
+  color: white;
+  border-radius: 10px;
+  min-height: 46px;
+  margin-bottom: 14px;
 }

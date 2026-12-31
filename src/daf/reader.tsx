@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ChevronLeft,
+  ChevronUp,
+  Network,
+  BookOpen,
   ChevronRight,
   Focus,
   Maximize,
@@ -13,16 +16,40 @@ import '@fontsource-variable/heebo'
 import './reader.css'
 import { highlight, loadDaf } from './torah.ts'
 import { camera, type Point, type View } from './view.ts'
+import { GuidePicker } from './GuidePicker.tsx'
+import { atSegment, atStep, total, type Position } from './guide.ts'
 
-const total = 14
+const params = new URLSearchParams(location.search)
+const segment = Number(params.get('segment'))
+const start =
+  Number.isInteger(segment) && segment >= 1 && segment <= total
+    ? segment - 1
+    : 0
+const requested = Number(params.get('step')) - 1
 const initial: View = { x: 0, y: 0, scale: 1 }
 
 function Reader() {
   const stage = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [selection, select] = useState({ index: 0 })
-  const { index } = selection
+  const [selection, select] = useState<Position>({ index: start })
+  const [picker, showPicker] = useState<'diagram' | 'link' | null>(
+    requested >= 0 ? 'link' : null,
+  )
+  const [expanded, expand] = useState(false)
+  const { index, guide, step } = selection
+  const current = guide && guide.steps[step].step
+  const count = guide?.steps.length ?? total
+  const number = step ?? index
+  const choose = useCallback((next: Position) => {
+    select(next)
+    showPicker(null)
+    expand(false)
+  }, [])
+  function advance(delta: number) {
+    const n = number + delta
+    select(guide ? atStep(guide, n) : { index: n })
+  }
   const [view, setView] = useState(initial)
   const [moving, setMoving] = useState(false)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -44,7 +71,8 @@ function Reader() {
     observer.observe(stage.current!)
     const page = paper.current!
     loadDaf(page, (i) => {
-      if (i >= 0 && i < total && !dragged.current) select({ index: i })
+      if (i >= 0 && i < total && !dragged.current)
+        select((previous) => atSegment(previous, i))
     }).then(
       () => {
         setPageSize({ width: page.offsetWidth, height: page.offsetHeight })
@@ -57,14 +85,26 @@ function Reader() {
 
   const focus = useCallback(() => {
     try {
-      setView(controls.focus(highlight(paper.current!, selection.index)))
+      setView(controls.focus(highlight(paper.current!, index)))
     } catch {
       setStatus('error')
     }
-  }, [controls, selection])
+  }, [controls, index])
   useEffect(() => {
     if (ready && size.width) focus()
   }, [ready, focus, size.width])
+
+  // A reload or a shared link should return to this step. Traversing the
+  // diagram should not add a browser history entry for every tap.
+  useEffect(() => {
+    if (picker === 'link') return
+    const url = new URL(location.href)
+    if (index || guide) url.searchParams.set('segment', String(index + 1))
+    else url.searchParams.delete('segment')
+    if (guide) url.searchParams.set('step', String(step + 1))
+    else url.searchParams.delete('step')
+    if (url.href !== location.href) history.replaceState(history.state, '', url)
+  }, [index, guide, step, picker])
 
   function toggle() {
     if (full) focus()
@@ -114,6 +154,20 @@ function Reader() {
       <header>
         <span className="logo" role="img" aria-label="נהירא" />
         <h1>ברכות ב ע״א</h1>
+        <button
+          aria-label="הגדלה"
+          disabled={!ready || view.scale >= controls.max}
+          onClick={() => setView(controls.move(view, 1.25))}
+        >
+          <Plus />
+        </button>
+        <button
+          aria-label="הקטנה"
+          disabled={!ready || full}
+          onClick={() => setView(controls.move(view, 0.8))}
+        >
+          <Minus />
+        </button>
         <button disabled={!ready} onClick={toggle} aria-pressed={full}>
           <Maximize /> כל הדף
         </button>
@@ -167,55 +221,80 @@ function Reader() {
         )}
       </div>
       <footer>
-        <div className="zoom">
+        <div className="tools">
           <button
-            aria-label="הגדלה"
-            disabled={!ready || view.scale >= controls.max}
-            onClick={() => setView(controls.move(view, 1.25))}
+            aria-haspopup="dialog"
+            className="diagram-link"
+            onClick={() => showPicker('diagram')}
           >
-            <Plus />
+            <Network />
+            תרשים הסוגיה
           </button>
-          <button disabled={!ready} onClick={focus}>
+          <button disabled={!ready} aria-label="מיקוד בקטע" onClick={focus}>
             <Focus />
-            מיקוד בקטע
+            {!current && 'מיקוד בקטע'}
           </button>
-          <button
-            aria-label="הקטנה"
-            disabled={!ready || full}
-            onClick={() => setView(controls.move(view, 0.8))}
-          >
-            <Minus />
-          </button>
+          {current && (
+            <button onClick={() => choose({ index })}>
+              <BookOpen />
+              קריאה חופשית
+            </button>
+          )}
         </div>
+        {current && (
+          <div className="step-info" aria-live="polite">
+            <button aria-expanded={expanded} onClick={() => expand(!expanded)}>
+              <span>
+                <b>{current.label}</b> {current.title}
+              </span>
+              <span className="step-toggle">
+                {expanded ? 'סגירה' : 'הסבר'}
+                <ChevronUp />
+              </span>
+            </button>
+            {expanded && <p key={step}>{current.detail}</p>}
+          </div>
+        )}
         <div className="progress" aria-hidden="true">
-          {Array.from({ length: total }, (_, i) => (
+          {Array.from({ length: count }, (_, i) => (
             <i
               key={i}
-              className={i === index ? 'current' : i < index ? 'past' : ''}
+              className={i === number ? 'current' : i < number ? 'past' : ''}
             />
           ))}
         </div>
         <nav>
-          <button
-            disabled={!ready || !index}
-            onClick={() => select({ index: index - 1 })}
-          >
-            <ChevronRight />
-            הקודם
+          <button disabled={!ready || !number} onClick={() => advance(-1)}>
+            <ChevronRight /> הקודם
           </button>
           <strong aria-live="polite">
-            קטע {index + 1} מתוך {total}
+            {current ? 'שלב' : 'קטע'} {number + 1} מתוך {count}
           </strong>
-          <button
-            disabled={!ready || index === total - 1}
-            onClick={() => select({ index: index + 1 })}
-          >
-            הבא
-            <ChevronLeft />
-          </button>
+          {guide?.continues && number === count - 1 ? (
+            <a href={guide.href}>
+              לסוגיה המלאה
+              <ChevronLeft />
+            </a>
+          ) : (
+            <button
+              disabled={!ready || number === count - 1}
+              onClick={() => advance(1)}
+            >
+              הבא
+              <ChevronLeft />
+            </button>
+          )}
         </nav>
-        <small>לחצו על קטע בגמרא לבחירה · גררו להזזה וצבטו לזום</small>
+        {!current && <small>לחצו על קטע בגמרא ובחרו שלב בתרשים הסוגיה</small>}
       </footer>
+      {picker && (
+        <GuidePicker
+          position={selection}
+          initialStep={picker === 'link' ? requested : undefined}
+          choose={choose}
+          close={() => showPicker(null)}
+        />
+      )}
     </main>
   )
 }

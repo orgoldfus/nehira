@@ -1,4 +1,5 @@
 import index from '../index.html'
+import reader from '../src/daf/index.html'
 import { pages } from '../src/study.ts'
 import { openDatabase } from './database.ts'
 import { createLibrary } from './library.ts'
@@ -91,6 +92,7 @@ export function serve(
       '/api/*': (req, server) => api(req, server, async () => notFound()),
       '/': home,
       '/index.html': home,
+      '/daf/index.html': dev ? reader : Bun.file(root + '/dist/daf/index.html'),
       '/*': { dir: root + (dev ? '/public' : '/dist') },
     },
   })

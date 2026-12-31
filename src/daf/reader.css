@@ -24,7 +24,7 @@ footer {
 }
 header,
 nav,
-.zoom {
+.tools {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -70,8 +70,10 @@ button svg {
   height: 20px;
   stroke-width: 1.8;
 }
-header button {
+header button:first-of-type {
   margin-inline-start: auto;
+}
+header button {
   color: #785320;
 }
 header button[aria-pressed='true'] {
@@ -127,17 +129,16 @@ header button[aria-pressed='true'] {
 footer {
   padding-bottom: 10px;
 }
-.zoom {
-  justify-content: center;
-  gap: 14px;
+.tools {
+  justify-content: space-between;
+  gap: 0;
 }
-.zoom button:first-child,
-.zoom button:last-child {
-  border: 1px solid #dedbd2;
-  border-radius: 50%;
+.tools button {
+  color: #785320;
 }
-.zoom button:nth-child(2) {
-  color: #825c24;
+.tools .diagram-link {
+  color: #193955;
+  font-weight: 650;
 }
 .progress {
   display: flex;
@@ -159,6 +160,7 @@ footer {
 nav {
   justify-content: space-between;
 }
+nav a,
 nav button {
   background: #193955;
   color: white;
@@ -198,19 +200,168 @@ small {
     padding-block: 2px;
   }
   footer {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 12px;
+  }
+  .step-info {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+  .tools button {
+    font-size: 14px;
   }
   nav {
-    flex: 1;
-  }
-  .zoom {
-    gap: 2px;
+    gap: 4px;
   }
 }
 @media print {
   .paper {
     display: none;
+  }
+}
+
+header {
+  white-space: nowrap;
+  gap: 1px;
+}
+.logo {
+  margin-inline-end: 6px;
+}
+header button {
+  padding-inline: 4px;
+}
+nav a {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  text-decoration: none;
+  padding: 0 6px;
+  box-sizing: border-box;
+}
+nav a svg {
+  width: 18px;
+}
+.step-info {
+  background: #f3f0e9;
+  border-radius: 10px;
+}
+.step-info button {
+  width: 100%;
+  justify-content: space-between;
+  text-align: right;
+  padding: 9px 12px;
+  line-height: 1.4;
+}
+.step-toggle {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  color: #785320;
+  font-size: 14px;
+}
+.step-info b {
+  color: #80581c;
+  margin-inline-end: 5px;
+}
+.step-info svg {
+  flex: none;
+}
+.step-info button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.step-info p {
+  font-size: 16px;
+  line-height: 1.55;
+  max-height: 20dvh;
+  overflow: auto;
+  margin: 0;
+  padding: 0 12px 10px;
+}
+dialog {
+  width: min(680px, 100%);
+  padding: 0;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  margin: auto auto 0;
+  max-width: 100%;
+  max-height: 90dvh;
+  color: inherit;
+  background: #fcfbf8;
+  --navy: #193955;
+}
+dialog::backdrop {
+  background: #10294370;
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+}
+.sheet-top {
+  padding: 18px 16px 12px;
+  border-bottom: 1px solid #e4e2dc;
+}
+.sheet-top button {
+  float: left;
+  margin: -8px 0 0 -8px;
+}
+.sheet-top h2 {
+  margin: 0;
+  font:
+    700 23px/1.25 'Frank Ruhl Libre Variable',
+    serif;
+}
+.sheet-top p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: #58697a;
+}
+.sheet-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 6px max(18px, env(safe-area-inset-bottom));
+}
+.sheet-scroll a,
+.sheet-status {
+  color: #315980;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+}
+.sheet-scroll a svg {
+  width: 18px;
+}
+.sheet .node {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.sheet .node[aria-current='step'] {
+  outline: 3px solid #c08931;
+  outline-offset: 1px;
+}
+.sheet .slot {
+  min-width: 0;
+}
+@media (max-width: 360px) {
+  .logo {
+    display: none;
+  }
+  h1 {
+    font-size: 21px;
+  }
+  .tools button {
+    font-size: 14px;
+    gap: 4px;
+    padding-inline: 3px;
+  }
+  nav a {
+    font-size: 13px;
+    padding: 0 3px;
   }
 }
