@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test'
 import { camera, segmentIndex } from '../src/daf/view.ts'
-import { serveDaf } from '../server/daf-preview.ts'
 
 test('only segments of Berakhot 2a are selectable, excluding the catchword from 2b', () => {
   expect(segmentIndex('2a:1')).toBe(0)
@@ -42,16 +41,4 @@ test('pinch follows the midpoint and cannot drag the sheet off screen', () => {
   expect(lens.move(moved, 0.01)).toEqual(lens.full)
   const edge = lens.move(moved, 100, { x: 0, y: 0 }, { x: 1e5, y: 1e5 })
   expect(edge).toEqual({ scale: lens.max, x: 0, y: 0 })
-})
-
-test('the review server serves a static root without study endpoints', async () => {
-  const server = serveDaf(import.meta.dir + '/../src/daf')
-  try {
-    expect(await (await fetch(server.url)).text()).toContain('ברכות')
-    expect(
-      (await fetch(new URL('/api/page/Berakhot.2a', server.url))).status,
-    ).toBe(404)
-  } finally {
-    server.stop(true)
-  }
 })

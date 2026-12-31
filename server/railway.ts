@@ -1,4 +1,4 @@
-import { serveDaf } from './daf-preview.ts'
+import { publishSnapshots, seedReview, snapshotFile } from './review.ts'
 import { openDatabase } from './database.ts'
 import { serve } from './index.ts'
 import { createLibrary } from './library.ts'
@@ -11,6 +11,7 @@ export function proxy(
   domain: string,
   port: number,
   hostname: string,
+  openDaf = false,
 ) {
   const publicOrigin = 'https://' + domain
   const preview = new HTMLRewriter().on(
@@ -40,6 +41,9 @@ export function proxy(
         return new Response(null, { status: 403 })
       if (req.method !== 'GET' && req.method !== 'HEAD')
         return new Response(null, { status: 405 })
+      if (openDaf && pathname === '/') {
+        return Response.redirect(publicOrigin + '/daf/index.html', 302)
+      }
       const headers = new Headers()
       const site = req.headers.get('sec-fetch-site')
       if (site !== null) headers.set('sec-fetch-site', site)
@@ -60,33 +64,35 @@ export function proxy(
   })
 }
 
-function startStudy(mount: string | undefined) {
-  if (!mount) throw Error('Railway volume required')
+if (import.meta.main) {
+  const {
+    RAILWAY_PUBLIC_DOMAIN: domain,
+    RAILWAY_VOLUME_MOUNT_PATH: mount,
+    RAILWAY_ENVIRONMENT_NAME: environment,
+    NEHIRA_REVIEW_SOURCE: source,
+    NEHIRA_REVIEW_PUBLISH: publish,
+  } = Bun.env
+  if (!domain || !mount) throw Error('Railway domain and volume required')
   const path = mount + '/nehira.sqlite'
+  const review = /-pr-\d+$/.test(environment ?? '')
+  if (review) {
+    delete Bun.env.OPENAI_API_KEY
+    if (source) await seedReview(path, () => snapshotFile(source).bytes())
+  }
   if (!Bun.file(path).size) throw Error('Missing Nehira database')
   const db = openDatabase(path)
-  process.on('exit', db.close)
-  return serve(createLibrary(db), 0)
-}
-
-if (import.meta.main) {
-  const { RAILWAY_PUBLIC_DOMAIN: domain, RAILWAY_VOLUME_MOUNT_PATH: mount } =
-    Bun.env
-  if (!domain) throw Error('Railway domain required')
-  const demo =
-    Bun.env.RAILWAY_GIT_BRANCH === 'prototype/mobile-daf' &&
-    Bun.env.RAILWAY_ENVIRONMENT_NAME !== 'production'
-  const local = demo
-    ? serveDaf(import.meta.dir + '/../dist/daf')
-    : startStudy(mount)
+  const local = serve(createLibrary(db), 0)
   const server = proxy(
     local.url,
     domain,
     Number(Bun.env.PORT || 8080),
     '0.0.0.0',
+    review && Bun.env.RAILWAY_GIT_BRANCH === 'prototype/mobile-daf',
   )
   log('server.listening', {
     port: server.port,
-    generationEnabled: !demo && !!Bun.env.OPENAI_API_KEY,
+    generationEnabled: !!Bun.env.OPENAI_API_KEY,
   })
+  process.on('exit', db.close)
+  if (environment === 'production' && publish) publishSnapshots(path, publish)
 }

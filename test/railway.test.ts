@@ -48,3 +48,42 @@ test('Railway accepts the public host and preserves API origin checks', async ()
   expect(response.headers.get('x-request-id')).toBeTruthy()
   expect(readLesson).toHaveBeenCalledWith('Berakhot.2a', 1)
 })
+
+test('the mobile prototype opens first while normal study and checks stay available', async () => {
+  const host = 'review.example'
+  const local = serve(
+    {
+      readPage: async () => {
+        throw Error()
+      },
+      readLesson: async () => undefined,
+    },
+    0,
+    true,
+  )
+  const edge = proxy(local.url, host, 0, '127.0.0.1', true)
+  onTestFinished(() => {
+    edge.stop(true)
+    local.stop(true)
+  })
+  const response = await fetch(edge.url, {
+    headers: { host },
+    redirect: 'manual',
+  })
+  expect(response.status).toBe(302)
+  expect(response.headers.get('location')).toBe(
+    'https://review.example/daf/index.html',
+  )
+  expect(
+    (await fetch(new URL('/index.html', edge.url), { headers: { host } }))
+      .status,
+  ).toBe(200)
+  expect(
+    (
+      await fetch(edge.url, {
+        headers: { host: 'outside.example' },
+        redirect: 'manual',
+      })
+    ).status,
+  ).toBe(403)
+})
