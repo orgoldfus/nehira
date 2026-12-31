@@ -31,6 +31,16 @@ The server uses `reasoning.effort = medium` for all three operations. If you cha
 
 Without an API key, you can open saved lessons if the required source texts are available. If a page is only partially mapped, Nehira lists the discussions already mapped. You can retry a failed mapping request.
 
+## Railway
+
+The Dockerfile starts `server/railway.ts`. It accepts requests for the Railway public domain on `PORT` (8080 by default) and forwards them to the loopback server. The health check is `/healthz`.
+
+Use one replica and a persistent volume mounted at `/data`. The Railway entry point requires an existing `nehira.sqlite` at the volume root and refuses to start if the file is missing or empty. For a first import, use SQLite's `.backup` command to take a consistent snapshot. Keep the database and `.env` out of the build. Subsequent deploys reuse the volume, and local changes do not sync to Railway.
+
+Railway builds and deploys [Nehira](https://nehira-production.up.railway.app/) on every push to `main` in `orgoldfus/nehira`. Check the commit and deployment status in the production service's **Deployments** tab. The volume is attached to one deployment at a time, so expect a brief interruption.
+
+Leave `OPENAI_API_KEY` unset to use the saved lessons without model calls. To enable generation, add the key to the service's **Variables** and deploy the change. Anyone who can reach the public site can then trigger paid requests. Nehira has no accounts or usage quotas.
+
 ## Development
 
 | Command | What it does |
@@ -102,5 +112,5 @@ For the introduction, the server separately gathers up to 5,000 characters of pr
 
 - Page boundaries for 37 tractates come from Sefaria’s [Shape API](https://www.sefaria.org/api/shape/Talmud). The server fetches Hebrew text through [Texts v3](https://developers.sefaria.org/reference/get-v3-texts) and displays the edition and license details Sefaria provides.
 - The page lists only sugyot with at least one segment on the selected page. The server checks segment coverage, continuity, and citation ranges. These checks cannot verify the accuracy of an explanation. Consult the original text when studying.
-- Nehira is designed for local use and listens on `127.0.0.1`. It has no user accounts or usage quotas.
+- The local server listens on `127.0.0.1`. See [Railway](#railway) for the public deployment.
 - See [Artwork and generation prompt](ARTWORK.md) for details about the illustration.
