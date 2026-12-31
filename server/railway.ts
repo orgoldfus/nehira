@@ -11,17 +11,30 @@ export function proxy(
   port: number,
   hostname: string,
 ) {
+  const publicOrigin = 'https://' + domain
+  const preview = new HTMLRewriter().on(
+    'meta[property="og:url"], meta[property="og:image"], meta[name="twitter:image"]',
+    {
+      element(tag) {
+        const content = tag.getAttribute('content')!
+        if (!content.startsWith(publicOrigin + '/')) {
+          const url = new URL(content, publicOrigin)
+          tag.setAttribute('content', publicOrigin + url.pathname + url.search)
+        }
+      },
+    },
+  )
   return Bun.serve({
     port,
     hostname,
     development: false,
-    fetch(req, server) {
+    async fetch(req, server) {
       const { pathname, search } = new URL(req.url)
       if (pathname === '/healthz') return new Response('ok')
       const origin = req.headers.get('origin')
       if (
         req.headers.get('host') !== domain ||
-        (origin !== null && origin !== 'https://' + domain)
+        (origin !== null && origin !== publicOrigin)
       )
         return new Response(null, { status: 403 })
       if (req.method !== 'GET' && req.method !== 'HEAD')
@@ -30,12 +43,18 @@ export function proxy(
       const site = req.headers.get('sec-fetch-site')
       if (site !== null) headers.set('sec-fetch-site', site)
       if (pathname.startsWith('/api/')) server.timeout(req, 0)
-      return fetch(upstream.origin + pathname + search, {
+      const response = await fetch(upstream.origin + pathname + search, {
         method: req.method,
         headers,
         redirect: 'manual',
         signal: req.signal,
       })
+      if (
+        req.method === 'GET' &&
+        (pathname === '/' || pathname === '/index.html')
+      )
+        return preview.transform(response)
+      return response
     },
   })
 }

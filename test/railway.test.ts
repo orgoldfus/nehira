@@ -22,6 +22,16 @@ test('Railway accepts the public host and preserves API origin checks', async ()
   })
   const url = new URL('/api/lesson/Berakhot.2a/1', edge.url)
   expect((await fetch(new URL('/healthz', edge.url))).status).toBe(200)
+  for (const path of ['/', '/index.html']) {
+    const home = await fetch(new URL(path, edge.url), {
+      headers: { host: domain, 'x-forwarded-host': 'outside.example' },
+    })
+    const html = await home.text()
+    expect(html).toContain('content="https://nehira.example/"')
+    expect(
+      html.match(/https:\/\/nehira\.example\/nehira-share\.jpg/g),
+    ).toHaveLength(2)
+  }
   for (const headers of [
     { host: 'outside.example' },
     { host: domain, origin: 'https://outside.example' },

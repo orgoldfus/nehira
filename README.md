@@ -37,7 +37,7 @@ The Dockerfile starts `server/railway.ts`. It accepts requests for the Railway p
 
 Use one replica and a persistent volume mounted at `/data`. The Railway entry point requires an existing `nehira.sqlite` at the volume root and refuses to start if the file is missing or empty. For a first import, use SQLite's `.backup` command to take a consistent snapshot. Keep the database and `.env` out of the build. Subsequent deploys reuse the volume, and local changes do not sync to Railway.
 
-Railway builds and deploys [Nehira](https://nehira-production.up.railway.app/) on every push to `main` in `orgoldfus/nehira`. Check the commit and deployment status in the production service's **Deployments** tab. The volume is attached to one deployment at a time, so expect a brief interruption.
+Railway builds and deploys [Nehira](https://nehira.up.railway.app/) on every push to `main` in `orgoldfus/nehira`. Check the commit and deployment status in the production service's **Deployments** tab. The volume is attached to one deployment at a time, so expect a brief interruption.
 
 Leave `OPENAI_API_KEY` unset to use the saved lessons without model calls. To enable generation, add the key to the service's **Variables** and deploy the change. Anyone who can reach the public site can then trigger paid requests. Nehira has no accounts or usage quotas.
 
