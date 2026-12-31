@@ -1,7 +1,15 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { route } from '../src/navigation.ts'
+import { StudyMode } from '../src/StudyMode.tsx'
 import { Diagram } from '../src/Diagram.tsx'
-import { atSegment, atStep, pageGuide, readerLink } from '../src/daf/guide.ts'
+import {
+  atSegment,
+  atStep,
+  pageGuide,
+  readerLink,
+  regularLink,
+} from '../src/daf/guide.ts'
 import type { GuideLesson } from '../src/study.ts'
 
 const step = (source: number) => ({
@@ -63,4 +71,28 @@ test('a cross-page lesson keeps local branches and excludes the next amud', () =
   )
   expect(html.match(/aria-current="step"/g)).toHaveLength(1)
   expect(html).toContain('row count2')
+})
+
+test('the regular view preserves either a free passage or the exact diagram node', () => {
+  const list = regularLink({ index: 12 })
+  expect(route(new URL(list, 'https://example.org').hash)).toEqual({
+    ref: 'Berakhot.2a',
+    start: 0,
+    pick: '',
+    resume: 13,
+  })
+  const lessonUrl = regularLink(
+    atStep({ ...guide, href: '/index.html#Berakhot.2a/13' }, 1),
+  )
+  const at = route(new URL(lessonUrl, 'https://example.org').hash)
+  expect(at).toEqual({ ref: 'Berakhot.2a', start: 13, pick: '', resume: 2 })
+  expect(readerLink(lesson, guide.steps[at.resume! - 1].step)).toBe(
+    '/daf/index.html?segment=13&step=2',
+  )
+  expect(route('#Berakhot.2a/0/step/2').resume).toBeUndefined()
+  expect(route('#Berakhot.2a/13/step/0').resume).toBeUndefined()
+  const html = renderToStaticMarkup(<StudyMode active="daf" href={lessonUrl} />)
+  expect(html).toContain('aria-current="page"')
+  expect(html).toContain('href="' + lessonUrl + '"')
+  expect(html).toContain('לימוד רגיל')
 })

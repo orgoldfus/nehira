@@ -14,10 +14,17 @@ import {
 import '@fontsource-variable/frank-ruhl-libre'
 import '@fontsource-variable/heebo'
 import './reader.css'
-import { highlight, loadDaf } from './torah.ts'
+import { refit, highlight, loadDaf } from './torah.ts'
 import { camera, type Point, type View } from './view.ts'
 import { GuidePicker } from './GuidePicker.tsx'
-import { atSegment, atStep, total, type Position } from './guide.ts'
+import { StudyMode } from '../StudyMode.tsx'
+import {
+  atSegment,
+  atStep,
+  total,
+  regularLink,
+  type Position,
+} from './guide.ts'
 
 const params = new URLSearchParams(location.search)
 const segment = Number(params.get('segment'))
@@ -94,6 +101,23 @@ function Reader() {
     if (ready && size.width) focus()
   }, [ready, focus, size.width])
 
+  useEffect(() => {
+    if (!ready) return
+    function refitPage(event: FontFaceSetLoadEvent) {
+      if (
+        !event.fontfaces.some(
+          (face) =>
+            face.family === 'TorahAppVilna' || face.family === 'MekorotRashi',
+        )
+      )
+        return
+      refit(paper.current!)
+      focus()
+    }
+    document.fonts.addEventListener('loadingdone', refitPage)
+    return () => document.fonts.removeEventListener('loadingdone', refitPage)
+  }, [ready, focus])
+
   // A reload or a shared link should return to this step. Traversing the
   // diagram should not add a browser history entry for every tap.
   useEffect(() => {
@@ -154,6 +178,7 @@ function Reader() {
       <header>
         <span className="logo" role="img" aria-label="נהירא" />
         <h1>ברכות ב ע״א</h1>
+        <StudyMode active="daf" href={regularLink(selection)} />
         <button
           aria-label="הגדלה"
           disabled={!ready || view.scale >= controls.max}

@@ -79,3 +79,11 @@ export function atSegment(position: Position, index: number): Position {
   }
   return { index }
 }
+
+// Keep the original list and lesson hash prefixes. Two steps can share a
+// segment, so the guided return link needs the step ordinal.
+export function regularLink(position: Position) {
+  if (position.guide)
+    return position.guide.href + '/step/' + (position.step + 1)
+  return '/index.html#' + amud + '/0/segment/' + (position.index + 1)
+}

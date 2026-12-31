@@ -105,6 +105,10 @@ header button[aria-pressed='true'] {
     transition: transform 260ms ease-out;
   }
 }
+.paper[data-measuring] {
+  transform: none !important;
+  transition: none;
+}
 .stage:active {
   cursor: grabbing;
 }
@@ -363,5 +367,25 @@ dialog::backdrop {
   nav a {
     font-size: 13px;
     padding: 0 3px;
+  }
+}
+header:has(.study-mode) {
+  flex-wrap: wrap;
+}
+header .study-mode {
+  width: min(48%, 300px);
+}
+header:has(.study-mode) button:first-of-type {
+  margin-inline-start: 0;
+}
+@media (max-width: 650px) {
+  header .study-mode {
+    order: 1;
+    flex-basis: 100%;
+    max-width: 332px;
+    margin-top: 4px;
+  }
+  header:has(.study-mode) button:first-of-type {
+    margin-inline-start: auto;
   }
 }

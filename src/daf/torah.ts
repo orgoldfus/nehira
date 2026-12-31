@@ -64,3 +64,20 @@ export function highlight(container: HTMLElement, index: number) {
     height: (box.height * ratio) / scale,
   }
 }
+
+// The renderer measures screen widths when fonts reload on rotation.
+// Fit lines at their natural size before measuring the new highlight.
+declare function fitLine(line: Element): void
+export function refit(paper: HTMLElement) {
+  const page = paper.querySelector<HTMLElement>('.daf-page')
+  if (!page) return
+  const transform = page.style.transform
+  paper.dataset.measuring = 'true'
+  page.style.transform = ''
+  try {
+    page.querySelectorAll('.daf-frame p').forEach(fitLine)
+  } finally {
+    page.style.transform = transform
+    delete paper.dataset.measuring
+  }
+}

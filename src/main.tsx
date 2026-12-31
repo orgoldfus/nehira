@@ -38,7 +38,8 @@ import {
 } from './study.ts'
 import { BookPicker, ProjectCredit } from './Picker.tsx'
 import { Diagram } from './Diagram.tsx'
-import { readerLink } from './daf/guide.ts'
+import { StudyMode } from './StudyMode.tsx'
+import { amud, pageGuide, readerLink, total } from './daf/guide.ts'
 import { route } from './navigation.ts'
 
 function go(ref: string, start = 0) {
@@ -226,11 +227,13 @@ function SaveTopic({
 function LessonPage({
   page,
   topic,
+  resume,
   saved,
   persist,
 }: Bookmarks & {
   page: Page
   topic: PageTopic
+  resume?: number
 }) {
   const {
     data: lesson,
@@ -238,6 +241,7 @@ function LessonPage({
     reload,
   } = useLoad<GuideLesson>('/api/lesson/' + page.ref + '/' + topic.start)
   const [selected, show] = useState<Step | null>(null)
+  const [lastStep, remember] = useState<Step>()
   const main = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
@@ -246,7 +250,18 @@ function LessonPage({
   const first = locationOf(topic.parts[0].ref)
   const last = locationOf(topic.parts.at(-1)!.ref)
   const source = selected && lesson && citation(lesson.sources, selected.source)
+  const steps = page.ref === amud && lesson ? pageGuide(lesson).steps : []
+  const resumed = resume ? steps[resume - 1]?.step : undefined
+  const active = lastStep ?? resumed
   const daf = selected && lesson && readerLink(lesson, selected)
+  const readerStep = active ?? steps[0]?.step
+  const switchHref = lesson && readerStep && readerLink(lesson, readerStep)
+  useLayoutEffect(() => {
+    if (resumed)
+      main.current
+        ?.querySelector('.node[aria-current=step]')
+        ?.scrollIntoView({ block: 'center' })
+  }, [resumed])
   return (
     <main
       className="lesson-page"
@@ -265,6 +280,12 @@ function LessonPage({
           <ChevronRight />
           חזרה לסוגיות
         </button>
+        {page.ref === amud && (
+          <StudyMode
+            active="lesson"
+            href={switchHref || '/daf/index.html?segment=' + topic.start}
+          />
+        )}
         <SaveTopic
           pageRef={page.ref}
           topic={topic}
@@ -331,7 +352,14 @@ function LessonPage({
               </section>
             ))}
           </details>
-          <Diagram lesson={lesson} show={show} />
+          <Diagram
+            lesson={lesson}
+            current={(s) => s === active}
+            show={(s) => {
+              if (page.ref === amud) remember(s)
+              show(s)
+            }}
+          />
           <footer>
             ההסבר נוצר בעזרת בינה מלאכותית. כדאי לבדוק אותו מול המקור.
           </footer>
@@ -368,14 +396,19 @@ function LessonPage({
 
 export function TopicList({
   page,
+  resume,
   saved,
   persist,
   reload,
 }: Bookmarks & {
   page: Page
+  resume?: number
   reload: () => void
 }) {
   const { book, caption } = locationOf(page.ref)
+  const segment =
+    page.ref === amud && resume && resume <= total ? resume : undefined
+  const active = segment && topicAt(page.topics, segment)
   const refs = pages(book)
   const index = refs.indexOf(page.ref)
   const previous = refs[index - 1]
@@ -399,6 +432,14 @@ export function TopicList({
   }
   return (
     <main className="topic-list">
+      {page.ref === amud && (
+        <StudyMode
+          active="lesson"
+          href={
+            segment ? '/daf/index.html?segment=' + segment : '/daf/index.html'
+          }
+        />
+      )}
       <div className="pager">
         <button
           aria-label="לעמוד הקודם"
@@ -453,6 +494,7 @@ export function TopicList({
                 />
                 <a
                   className="topic-row"
+                  aria-current={active === t ? 'location' : undefined}
                   id={'topic-' + t.start}
                   href={'#' + page.ref + '/' + t.start}
                   onClick={(e) => explain(e, t)}
@@ -523,15 +565,17 @@ function App() {
         <BookPicker key={at.pick} initialRef={at.pick} />
       ) : page && topic ? (
         <LessonPage
-          key={page.ref + '/' + topic.start}
+          key={page.ref + '/' + topic.start + '/' + (at.resume ?? '')}
           page={page}
           topic={topic}
+          resume={at.resume}
           saved={saved}
           persist={persist}
         />
       ) : page ? (
         <TopicList
           key={page.ref}
+          resume={at.resume}
           page={page}
           saved={saved}
           persist={persist}

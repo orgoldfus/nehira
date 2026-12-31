@@ -32,7 +32,7 @@ export function filterBooks(query: string) {
 }
 
 export function route(hash: string) {
-  const [path, value] = hash.replace(/^#/, '').split('/')
+  const [path, value, mode, ordinal] = hash.replace(/^#/, '').split('/')
   if (path === 'pick' && value) {
     const options = pages(value.split('.')[0])
     if (options.length)
@@ -43,7 +43,12 @@ export function route(hash: string) {
       }
   }
   const ref = pages(path.split('.')[0]).includes(path) ? path : ''
-  return { ref, start: ref ? Number(value) || 0 : 0, pick: '' }
+  const start = ref ? Number(value) || 0 : 0
+  const resume =
+    ref && mode === (start ? 'step' : 'segment') && /^[1-9]\d*$/.test(ordinal)
+      ? Number(ordinal)
+      : undefined
+  return { ref, start, pick: '', ...(resume ? { resume } : {}) }
 }
 
 export function changeDaf(ref: string, daf: number) {

@@ -894,3 +894,43 @@ dialog a.show-daf {
   min-height: 46px;
   margin-bottom: 14px;
 }
+.topic-list:has(.study-mode) {
+  margin-top: 0;
+}
+.topic-list .study-mode {
+  margin-block: 12px;
+}
+.lesson-actions:has(.study-mode) {
+  width: 100%;
+  padding-inline: max(4%, (100% - 920px) / 2);
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 332px) 1fr;
+}
+.lesson-actions:has(.study-mode) .back {
+  justify-self: start;
+}
+.lesson-actions:has(.study-mode) .save {
+  justify-self: end;
+}
+.topic-list li:has([aria-current='location']) {
+  background: #faf2dd;
+  border-radius: 10px;
+  padding-inline: 10px;
+}
+.lesson-page .node[aria-current='step'] {
+  outline: 3px solid #c08931;
+  outline-offset: 1px;
+}
+@media (max-width: 650px) {
+  .lesson-actions:has(.study-mode) {
+    grid-template-columns: 1fr auto;
+    padding-bottom: 8px;
+  }
+  .lesson-actions .study-mode {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .lesson-page:has(.study-mode) :is(summary, .node, a) {
+    scroll-margin-top: 110px;
+  }
+}

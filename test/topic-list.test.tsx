@@ -18,4 +18,18 @@ test('the topic list links to the lesson without a page-level Sefaria link', () 
   expect(html).toContain('סוגיות בעמוד')
   expect(html).toContain('href="#Berakhot.2a/1"')
   expect(html).not.toContain('sefaria.org')
+  expect(html).toContain('דף גמרא')
+  const view = (ref: string) =>
+    renderToStaticMarkup(
+      <TopicList
+        page={{ ...page, ref }}
+        resume={1}
+        saved={[]}
+        persist={() => {}}
+        reload={() => {}}
+      />,
+    )
+  expect(view('Berakhot.2a')).toContain('href="/daf/index.html?segment=1"')
+  expect(view('Berakhot.2a')).toContain('aria-current="location"')
+  expect(view('Berakhot.2b')).not.toContain('/daf/index.html')
 })
