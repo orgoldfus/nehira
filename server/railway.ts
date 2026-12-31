@@ -1,3 +1,4 @@
+import { serveDaf } from './daf-preview.ts'
 import { openDatabase } from './database.ts'
 import { serve } from './index.ts'
 import { createLibrary } from './library.ts'
@@ -59,14 +60,25 @@ export function proxy(
   })
 }
 
-if (import.meta.main) {
-  const { RAILWAY_PUBLIC_DOMAIN: domain, RAILWAY_VOLUME_MOUNT_PATH: mount } =
-    Bun.env
-  if (!domain || !mount) throw Error('Railway domain and volume required')
+function startStudy(mount: string | undefined) {
+  if (!mount) throw Error('Railway volume required')
   const path = mount + '/nehira.sqlite'
   if (!Bun.file(path).size) throw Error('Missing Nehira database')
   const db = openDatabase(path)
-  const local = serve(createLibrary(db), 0)
+  process.on('exit', db.close)
+  return serve(createLibrary(db), 0)
+}
+
+if (import.meta.main) {
+  const { RAILWAY_PUBLIC_DOMAIN: domain, RAILWAY_VOLUME_MOUNT_PATH: mount } =
+    Bun.env
+  if (!domain) throw Error('Railway domain required')
+  const demo =
+    Bun.env.RAILWAY_GIT_BRANCH === 'prototype/mobile-daf' &&
+    Bun.env.RAILWAY_ENVIRONMENT_NAME !== 'production'
+  const local = demo
+    ? serveDaf(import.meta.dir + '/../dist/daf')
+    : startStudy(mount)
   const server = proxy(
     local.url,
     domain,
@@ -75,7 +87,6 @@ if (import.meta.main) {
   )
   log('server.listening', {
     port: server.port,
-    generationEnabled: !!Bun.env.OPENAI_API_KEY,
+    generationEnabled: !demo && !!Bun.env.OPENAI_API_KEY,
   })
-  process.on('exit', db.close)
 }

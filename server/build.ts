@@ -13,3 +13,11 @@ await Promise.all(
   build.outputs.map((file) => Bun.write(root + '/dist/' + file.path, file)),
 )
 await $`cp -R public/. dist/`.cwd(root)
+
+const preview = await Bun.build({
+  entrypoints: [root + '/src/daf/index.html'],
+  outdir: root + '/dist/daf',
+  target: 'browser',
+  minify: true,
+})
+if (!preview.success) throw new AggregateError(preview.logs)
