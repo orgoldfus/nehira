@@ -9,6 +9,8 @@ import {
   pageGuide,
   readerLink,
   regularLink,
+  splitLink,
+  splitPosition,
 } from '../src/daf/guide.ts'
 import type { GuideLesson } from '../src/study.ts'
 
@@ -95,4 +97,20 @@ test('the regular view preserves either a free passage or the exact diagram node
   expect(html).toContain('aria-current="page"')
   expect(html).toContain('href="' + lessonUrl + '"')
   expect(html).toContain('לימוד רגיל')
+})
+
+test('the split view follows the selected step or finds a local step for a passage', () => {
+  const link = splitLink(13, 2)
+  const at = route(new URL(link, 'https://example.org').hash)
+  expect(splitPosition(guide.steps, at.start, at.resume)).toEqual({
+    segment: 13,
+    step: parallel,
+  })
+  expect(splitPosition(guide.steps, 13, 3)).toEqual({ segment: 14, step: last })
+  expect(splitPosition(guide.steps, 14)).toEqual({ segment: 14, step: last })
+  expect(splitPosition(guide.steps, 13, 99).step).toBe(first)
+  expect(splitPosition(guide.steps, 12)).toEqual({
+    segment: 12,
+    step: undefined,
+  })
 })

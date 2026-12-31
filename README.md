@@ -115,14 +115,21 @@ For the introduction, the server separately gathers up to 5,000 characters of pr
 - The local server listens on `127.0.0.1`. See [Railway](#railway) for the public deployment.
 - See [Artwork and generation prompt](ARTWORK.md) for details about the illustration.
 
-### Mobile daf prototype
+### Berakhot 2a prototype
 
-Run `mise run build` and `mise run start`, then open
+Run `mise run build` and `OPENAI_API_KEY='' mise run start`, then open
 [Berakhot 2a](http://127.0.0.1:5173/daf/index.html). The reader fetches the
 [experimental TorahLM layout](https://torahlm.org/daf/api) and TorahApp
 renderer directly in the browser. It requires internet access. The reader
 retains the provider's credit and uses the William Davidson edition for
 noncommercial study. No layout data goes into SQLite.
+
+At widths of 1024 CSS pixels and above, the printed page and the diagram
+appear side by side. Select a passage to follow its discussion or use the
+diagram to step through multiple explanations of the same passage. On
+smaller screens, switch between the lesson and the printed page at the top.
+The wide view loads the lesson automatically. With an API key configured,
+opening an uncached discussion can trigger generation.
 
 ### Railway review environments
 

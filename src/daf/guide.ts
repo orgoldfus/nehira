@@ -87,3 +87,22 @@ export function regularLink(position: Position) {
     return position.guide.href + '/step/' + (position.step + 1)
   return '/index.html#' + amud + '/0/segment/' + (position.index + 1)
 }
+
+// A link from the printed page can point inside a topic. Lesson links
+// identify the topic by its start and the precise node by its ordinal.
+export function splitLink(segment: number, ordinal?: number) {
+  return (
+    '/index.html#' + amud + '/' + segment + (ordinal ? '/step/' + ordinal : '')
+  )
+}
+
+export function splitPosition(
+  steps: ReturnType<typeof pageGuide>['steps'],
+  segment: number,
+  ordinal?: number,
+) {
+  const entry =
+    (ordinal && steps[ordinal - 1]) ||
+    steps.find((item) => item.segment === segment)
+  return { segment: entry?.segment ?? segment, step: entry?.step }
+}

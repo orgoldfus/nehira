@@ -389,3 +389,19 @@ header:has(.study-mode) button:first-of-type {
     margin-inline-start: auto;
   }
 }
+.pane header,
+.pane footer {
+  width: 100%;
+  padding-inline: 20px;
+}
+.pane .logo {
+  display: none;
+}
+.pane .progress {
+  margin-top: 4px;
+}
+.pane button:hover:not(:disabled) {
+  background: #f1e4ca;
+  color: #193955;
+  border-radius: 10px;
+}

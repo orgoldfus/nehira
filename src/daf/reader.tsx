@@ -17,12 +17,14 @@ import './reader.css'
 import { refit, highlight, loadDaf } from './torah.ts'
 import { camera, type Point, type View } from './view.ts'
 import { GuidePicker } from './GuidePicker.tsx'
+import { listenForPassage, useWide } from './Split.tsx'
 import { StudyMode } from '../StudyMode.tsx'
 import {
   atSegment,
   atStep,
   total,
   regularLink,
+  splitLink,
   type Position,
 } from './guide.ts'
 
@@ -32,10 +34,12 @@ const start =
   Number.isInteger(segment) && segment >= 1 && segment <= total
     ? segment - 1
     : 0
-const requested = Number(params.get('step')) - 1
+const pane = params.has('pane') && window.parent !== window
+const requested = pane ? -1 : Number(params.get('step')) - 1
 const initial: View = { x: 0, y: 0, scale: 1 }
 
 function Reader() {
+  const wide = useWide() && !pane
   const stage = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -53,9 +57,23 @@ function Reader() {
     showPicker(null)
     expand(false)
   }, [])
+  function follow(index: number) {
+    if (pane)
+      window.parent.postMessage({ dafSegment: index + 1 }, location.origin)
+    else select((previous) => atSegment(previous, index))
+  }
+  useEffect(() => {
+    if (!pane) return
+    const stop = listenForPassage(window.parent, (segment) =>
+      select({ index: segment - 1 }),
+    )
+    window.parent.postMessage('daf-ready', location.origin)
+    return stop
+  }, [])
   function advance(delta: number) {
     const n = number + delta
-    select(guide ? atStep(guide, n) : { index: n })
+    if (guide) select(atStep(guide, n))
+    else follow(n)
   }
   const [view, setView] = useState(initial)
   const [moving, setMoving] = useState(false)
@@ -69,6 +87,7 @@ function Reader() {
   const full = view.scale <= controls.full.scale + 0.001
 
   useEffect(() => {
+    if (wide) return
     const observer = new ResizeObserver(([entry]) => {
       setSize({
         width: entry.contentRect.width,
@@ -78,8 +97,7 @@ function Reader() {
     observer.observe(stage.current!)
     const page = paper.current!
     loadDaf(page, (i) => {
-      if (i >= 0 && i < total && !dragged.current)
-        select((previous) => atSegment(previous, i))
+      if (i >= 0 && i < total && !dragged.current) follow(i)
     }).then(
       () => {
         setPageSize({ width: page.offsetWidth, height: page.offsetHeight })
@@ -88,7 +106,7 @@ function Reader() {
       () => setStatus('error'),
     )
     return () => observer.disconnect()
-  }, [])
+  }, [wide])
 
   const focus = useCallback(() => {
     try {
@@ -98,11 +116,11 @@ function Reader() {
     }
   }, [controls, index])
   useEffect(() => {
-    if (ready && size.width) focus()
-  }, [ready, focus, size.width])
+    if (!wide && ready && size.width) focus()
+  }, [ready, focus, size.width, wide])
 
   useEffect(() => {
-    if (!ready) return
+    if (!ready || wide) return
     function refitPage(event: FontFaceSetLoadEvent) {
       if (
         !event.fontfaces.some(
@@ -111,16 +129,25 @@ function Reader() {
         )
       )
         return
-      refit(paper.current!)
+      if (!paper.current) return
+      refit(paper.current)
       focus()
     }
     document.fonts.addEventListener('loadingdone', refitPage)
     return () => document.fonts.removeEventListener('loadingdone', refitPage)
-  }, [ready, focus])
+  }, [ready, focus, wide])
 
   // A reload or a shared link should return to this step. Traversing the
   // diagram should not add a browser history entry for every tap.
   useEffect(() => {
+    if (pane) return
+    if (wide) {
+      const ordinal = picker === 'link' ? requested : step
+      location.replace(
+        splitLink(index + 1, ordinal === undefined ? undefined : ordinal + 1),
+      )
+      return
+    }
     if (picker === 'link') return
     const url = new URL(location.href)
     if (index || guide) url.searchParams.set('segment', String(index + 1))
@@ -128,7 +155,7 @@ function Reader() {
     if (guide) url.searchParams.set('step', String(step + 1))
     else url.searchParams.delete('step')
     if (url.href !== location.href) history.replaceState(history.state, '', url)
-  }, [index, guide, step, picker])
+  }, [index, guide, step, picker, wide])
 
   function toggle() {
     if (full) focus()
@@ -173,12 +200,19 @@ function Reader() {
     fingers.delete(event.pointerId)
     if (!fingers.size) setMoving(false)
   }
+  if (wide) return null
   return (
-    <main>
+    <main className={pane ? 'pane' : undefined}>
       <header>
         <span className="logo" role="img" aria-label="נהירא" />
         <h1>ברכות ב ע״א</h1>
-        <StudyMode active="daf" href={regularLink(selection)} />
+        {pane ? (
+          <button disabled={!ready} onClick={focus}>
+            <Focus /> מיקוד בקטע
+          </button>
+        ) : (
+          <StudyMode active="daf" href={regularLink(selection)} />
+        )}
         <button
           aria-label="הגדלה"
           disabled={!ready || view.scale >= controls.max}
@@ -246,26 +280,28 @@ function Reader() {
         )}
       </div>
       <footer>
-        <div className="tools">
-          <button
-            aria-haspopup="dialog"
-            className="diagram-link"
-            onClick={() => showPicker('diagram')}
-          >
-            <Network />
-            תרשים הסוגיה
-          </button>
-          <button disabled={!ready} aria-label="מיקוד בקטע" onClick={focus}>
-            <Focus />
-            {!current && 'מיקוד בקטע'}
-          </button>
-          {current && (
-            <button onClick={() => choose({ index })}>
-              <BookOpen />
-              קריאה חופשית
+        {!pane && (
+          <div className="tools">
+            <button
+              aria-haspopup="dialog"
+              className="diagram-link"
+              onClick={() => showPicker('diagram')}
+            >
+              <Network />
+              תרשים הסוגיה
             </button>
-          )}
-        </div>
+            <button disabled={!ready} aria-label="מיקוד בקטע" onClick={focus}>
+              <Focus />
+              {!current && 'מיקוד בקטע'}
+            </button>
+            {current && (
+              <button onClick={() => choose({ index })}>
+                <BookOpen />
+                קריאה חופשית
+              </button>
+            )}
+          </div>
+        )}
         {current && (
           <div className="step-info" aria-live="polite">
             <button aria-expanded={expanded} onClick={() => expand(!expanded)}>
@@ -310,7 +346,9 @@ function Reader() {
             </button>
           )}
         </nav>
-        {!current && <small>לחצו על קטע בגמרא ובחרו שלב בתרשים הסוגיה</small>}
+        {!pane && !current && (
+          <small>לחצו על קטע בגמרא ובחרו שלב בתרשים הסוגיה</small>
+        )}
       </footer>
       {picker && (
         <GuidePicker
