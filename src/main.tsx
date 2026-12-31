@@ -41,7 +41,7 @@ import {
   type Step,
   type PageTopic,
 } from './study.ts'
-import { BookPicker } from './Picker.tsx'
+import { BookPicker, ProjectCredit } from './Picker.tsx'
 import { route } from './navigation.ts'
 
 function go(ref: string, start = 0) {
@@ -639,6 +639,7 @@ function App() {
                 את כל המהלך. ״לשון הסוגיה המלאה״ מציגה את המקור לפי סדר העמודים.
                 הסימניות נשמרות בדפדפן הזה.
               </p>
+              <ProjectCredit />
             </>
           ) : (
             <>

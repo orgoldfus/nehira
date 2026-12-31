@@ -47,6 +47,19 @@ function StudyQuestion() {
   )
 }
 
+export function ProjectCredit() {
+  return <footer>נהירא נבנה על ידי אור גולדפוס</footer>
+}
+
+function HomeCredits() {
+  return (
+    <>
+      <HandwritingCredit />
+      <ProjectCredit />
+    </>
+  )
+}
+
 function HandwritingCredit() {
   return (
     <aside className="font-credit" aria-labelledby="handwriting-title">
@@ -158,7 +171,7 @@ function BookIndex() {
           לא נמצאה מסכת בשם הזה.
         </p>
       )}
-      {!query.trim() && <HandwritingCredit />}
+      {!query.trim() && <HomeCredits />}
     </main>
   )
 }
@@ -310,7 +323,7 @@ function MobileBookPicker({ draft, setDraft }: PageChoice) {
         {open && !books.length && <p role="status">לא נמצאה מסכת בשם הזה.</p>}
       </form>
       {draft && !open && <PageForm draft={draft} setDraft={setDraft} />}
-      {!draft && !open && !query.trim() && <HandwritingCredit />}
+      {!draft && !open && !query.trim() && <HomeCredits />}
     </main>
   )
 }

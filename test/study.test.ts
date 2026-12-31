@@ -54,6 +54,7 @@ test('the list gives only a brief opening, without vowel points', () => {
 })
 test('Responses SDK maps the page and analyses only the chosen numbered segments', async () => {
   vi.stubEnv('OPENAI_API_KEY', 'local-test')
+  vi.stubEnv('OPENAI_MODEL', undefined)
   onTestFinished(() => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
@@ -68,6 +69,7 @@ test('Responses SDK maps the page and analyses only the chosen numbered segments
   const calls: string[] = []
   vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
     const data = JSON.parse(String(init.body))
+    expect(data.model).toBe('gpt-6.3-astra')
     expect(data.reasoning?.effort).toBe('medium')
     expect(data.store).toBe(false)
     expect(data.text.format.strict).toBe(true)

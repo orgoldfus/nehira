@@ -2,69 +2,105 @@
 
 מדריך לסוגיות התלמוד הבבלי לצד דף הגמרא הפתוח. בוחרים מסכת, דף ועמוד, ומזהים את הסוגיה לפי הכותרת ומילות הפתיחה. לחיצה על סוגיה פותחת עמוד עצמאי עם סיכום קצר ותרשים של מהלך הדיון. אפשר לשמור את הסוגיה בסימנייה בראש העמוד או לפתוח את הקישור אליה בלשונית חדשה. ״הסבר מורחב לסוגיה״ נפתח מתחת לסיכום ומציג את הרקע, המושגים, מהלך הדיון ומה התברר בסופו. לחיצה על שלב בתרשים מציגה הסבר וקטע מקור. ״חזרה לסוגיות״ מחזירה לרשימה. לחיצה על מראה המקום בראש העמוד מאפשרת להחליף דף. לצד שם הסוגיה מופיע ״המשך מהעמוד הקודם״ או ״מסתיים בעמוד הבא״ לפי הצורך. מילות הפתיחה הן מהעמוד שבחרתם. ההסבר, התרשים והסימנייה משותפים לכל העמודים של אותה סוגיה. ״לשון הסוגיה המלאה״ פותחת את הקטעים מכל העמודים לפי הסדר, עם קישורים לספריא.
 
-## הפעלה
+## Getting started
 
-מתקינים את [mise](https://mise.jdx.dev/getting-started.html) בגרסה 2026.12.22 ומעלה. אחרי שכפול המאגר בודקים את `mise.toml` ואת המשימות שבו, ומריצים מתיקיית הפרויקט את הפקודה הבאה.
+Install [mise](https://mise.jdx.dev/getting-started.html) 2026.12.22 or later. After cloning the repository, review the tasks in `mise.toml`. Run all commands from the repository root.
+
+If you're starting with an empty database, [configure an OpenAI API key](#configuration) before your first study session. Opening a page or a lesson can trigger paid API calls.
 
 ```sh
 mise run dev
 ```
 
-הפקודה מתקינה את Bun 1.5.0 לפי `mise.lock`, מתקינה את חבילות היישום לפי `bun.lock` ומפעילה את שרת הפיתוח. אין צורך בהגדרת מעטפת או בהתקנת Bun בנפרד. להתקנת התלויות בלבד מריצים `mise run setup`.
+This command installs Bun 1.5.0 from `mise.lock`, installs the dependencies pinned in `bun.lock`, and starts the development server. You don't need to configure your shell or install Bun separately.
 
-פותחים את [נהירא](http://127.0.0.1:5173/). Bun טוען את `.env` אוטומטית. מסד נתונים חדש מתחיל ריק. לפני הלימוד הראשון יש להגדיר מפתח למודל לפי ההוראות בהמשך. חיבור לאינטרנט נדרש להורדת מקורות חדשים מספריא וליצירת תוכן חדש באמצעות המודל.
+Open [Nehira](http://127.0.0.1:5173/). You need an internet connection to fetch new texts from Sefaria and generate new content.
 
-- לבניית קובצי הדפדפן בתיקיית `dist` מריצים `mise run build`, ולהפעלת הגרסה הבנויה מריצים `mise run start`.
-- להרצת הבדיקות בלבד מריצים `mise run test`. הפקודה `mise run ci` בודקת גם עיצוב קוד, כללי כתיבה וטיפוסים ובונה את היישום. לתיקון העיצוב מריצים `mise run format`.
-- לסריקת היסטוריית Git לאיתור סודות מריצים `mise run secrets`. הכלי Gitleaks מותקן לפי הצורך. גרסאות הכלים וסכומי הביקורת שלהם שמורים ב־`mise.lock`.
+## Configuration
 
-## כלי פיתוח
+Copy `.env.example` to `.env` in the repository root and set `OPENAI_API_KEY`. Keep the key on the server and out of chat and browser code. Bun loads `.env` automatically. Restart the server after changing it.
 
-- `mise tasks ls` מציגה את המשימות ותיאורן. `mise run ci` מריצה יחד את שתי משימות היישום של GitHub Actions, `mise run check` ו־`mise run build`. בהרצה מקומית זו התקנת התלויות משותפת לבנייה ולבדיקות ורצה פעם אחת.
-- להגדרות אישיות אפשר להשתמש ב־`mise.local.toml` שאינו נכלל ב־Git. את מפתח המודל שומרים ב־`.env`.
-- בעדכון כלי משנים את גרסתו ב־`mise.toml`, מריצים `mise lock` ובודקים את השינויים ב־`mise.lock`. בעדכון Bun מתאימים גם את `packageManager`, את `engines` ואת `@types/bun` ב־`package.json`, ומריצים `mise exec -- bun install` לעדכון `bun.lock`. מריצים `mise run ci` ושומרים את קובצי הנעילה המעודכנים ב־Git.
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | Unset | Enables page mapping and lesson generation. |
+| `OPENAI_MODEL` | `gpt-6.3-astra` | Selects the model for mapping, explanations, and diagrams. |
+| `PORT` | `5173` | Sets the local server port. |
+| `NEHIRA_DB_PATH` | `.data/nehira.sqlite` | Sets the path to the local SQLite database. |
 
-## יומן השרת
+The server uses `reasoning.effort = medium` for all three operations. If you change models, choose one that supports this setting and [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
 
-השרת כותב למסוף שורת JSON לכל אירוע. לכל בקשת API יש מזהה `requestId` שמופיע גם בכותרת התגובה `X-Request-ID`. כך אפשר לקשר בין הבקשה לבין כל הקריאות לספריא ולמודל, גם כשהמיפוי מתרחב לעמודים סמוכים.
+Without an API key, you can open saved lessons if the required source texts are available. If a page is only partially mapped, Nehira lists the discussions already mapped. You can retry a failed mapping request.
 
-- `request.finished` מציג את קוד התגובה, משך הבקשה במילישניות, השימוש בתוכן שמור, מספר הקריאות למודל וסך הטוקנים שדווחו בבקשה. `request.aborted` מציין שהחיבור נסגר לפני השלמת התגובה.
-- `openai.finished` מפרט לכל קריאה את הפעולה (`map`, `explain` או `diagram`), המודל, רמת החשיבה, משך הקריאה וטוקני הקלט והפלט. טוקני החשיבה כלולים בפלט וטוקני הקלט מהמטמון כלולים בקלט.
-- `sefaria.fetched` מציין הורדת מקור חדש. במקרה של כשל חפשו אירוע ברמת `warn` או `error` עם אותו מזהה בקשה.
+## Development
 
-היומן כולל מראי מקום. מפתחות, טקסט המקור, ההנחיות ותוכן התשובות אינם נרשמים בו.
+| Command | What it does |
+| --- | --- |
+| `mise tasks ls` | Lists all tasks and their descriptions. |
+| `mise run setup` | Installs the toolchain and dependencies without starting the server. |
+| `mise run test` | Runs the tests with mocked external services and no API charges. |
+| `mise run format` | Formats the source code, tests, and mise configuration. |
+| `mise run check` | Checks formatting, runs the linter and tests, and validates mise tasks. |
+| `mise run build` | Checks types and builds the browser assets in `dist/`. |
+| `mise run start` | Serves the build created by `mise run build`. |
+| `mise run ci` | Runs both GitHub Actions application jobs (`check` and `build`) locally, installing dependencies once. |
+| `mise run secrets` | Installs Gitleaks if needed and scans Git history for secrets. |
 
-## שמירה במסד הנתונים
+Use the Git-ignored `mise.local.toml` for personal tool settings. Keep the API key in `.env`.
 
-השרת יוצר אוטומטית מסד SQLite מקומי בקובץ `.data/nehira.sqlite`. אפשר לבחור נתיב אחר באמצעות `NEHIRA_DB_PATH` בקובץ `.env`. כל מי שמשתמש באותו שרת מקבל את התוכן שנשמר בו. הסימניות נשמרות בנפרד בדפדפן.
+### Updating tools
 
-- בפתיחת עמוד השרת קורא את המקור ואת המיפוי ממסד הנתונים. הוא מוריד מספריא רק מקורות חסרים וממפה רק טווחים שעדיין לא מופו.
-- בפתיחת סוגיה השרת קורא את הסיכום, ההסבר המורחב והתרשים השמורים. אם הם חסרים הוא יוצר אותם בשתי קריאות מקבילות ושומר אותם יחד. פתיחת ההרחבה אינה שולחת בקשה נוספת. לכל סוגיה יש רשומה אחת גם כשהיא מופיעה בכמה עמודים.
-- גם עמודי הפירוש נשמרים במסד. כשמוגדר מפתח למודל, פתיחת סוגיה שנשמרה לפני הוספת הפירושים מעדכנת את הסיכום וההסבר אם נמצא פירוש מתאים. התרשים נשמר כפי שהוא. אם העדכון נכשל, ההסבר הקיים נשאר זמין.
-- בקשות מקבילות לאותו תוכן באותו תהליך שרת חולקות את פעולת היצירה. כשל בטעינה או תשובה שנכשלה בבדיקות התקינות מאפשרים ניסיון חוזר.
-- התוכן נשמר גם אחרי הפעלה מחדש. שינוי המודל או הפרומפט חל על יצירות חדשות בלבד. בהעברת ההתקנה אפשר להעתיק את קובץ מסד הנתונים כשהשרת כבוי. בסביבה עם דיסק זמני יש להגדיר נתיב באחסון קבוע.
+`mise.lock` records tool versions and checksums.
 
-## יצירת תוכן
+1. Change the tool version in `mise.toml`, run `mise lock`, and review the changes to `mise.lock`.
+2. When upgrading Bun, also update `packageManager`, `engines`, and `@types/bun` in `package.json`. Run `mise exec -- bun install` to refresh `bun.lock`.
+3. Run `mise run ci` and commit the updated lockfiles with the version changes.
 
-מעתיקים את `.env.example` לקובץ `.env` בתיקייה הראשית, מזינים את המפתח הפרטי בשדה `OPENAI_API_KEY` ומפעילים מחדש את השרת. אין צורך להדביק מפתחות בצ׳אט או בקוד הדפדפן. ברירת המחדל היא `gpt-5-mini`. השרת מגדיר רמת חשיבה בינונית (`reasoning.effort = medium`) למיפוי העמוד, להסבר הסוגיה ולתרשים. אפשר לשנות את `OPENAI_MODEL` למודל שתומך ברמת חשיבה זו וב־[Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs), כמו `gpt-6.3-astra`.
+## Server logs
 
-למיפוי עמוד נוסף נשלחים למודל הקטעים שטרם מופו בעמוד ובשני העמודים הסמוכים באותה מסכת. אם הסוגיה מגיעה לגבול הטקסט שנבדק, השרת מוסיף עוד עמוד בכיוון המתאים וממפה שוב עד זיהוי הגבול או סוף המסכת. כל סוגיה מאגדת את שלבי הבירור סביב שאלה מרכזית, כולל קושיות, תירוצים וראיות. אין מספר קבוע של סוגיות לעמוד. בקשות למודל עשויות להיות כרוכות בתשלום.
+The server writes one JSON line per event to the console. Each API request has a `requestId`, also returned in the `X-Request-ID` response header. Use it to trace Sefaria and OpenAI calls across a request, including calls made when mapping extends to adjacent pages.
 
-ביצירת סוגיה חדשה נשלחים קטעי הגמרא מכל העמודים שבהם היא מופיעה לשתי קריאות נפרדות למודל. כל קריאה עשויה להיות כרוכה בתשלום.
+- `request.finished` reports the HTTP status, duration in milliseconds, cache usage, number of model calls, and total tokens reported for the request.
+- `request.aborted` means the connection closed before the response finished.
+- `openai.finished` reports the operation (`map`, `explain`, or `diagram`), model, reasoning effort, duration, and input and output token counts for each call. Input counts include cached tokens. Output counts include reasoning tokens.
+- `sefaria.fetched` records a new source download.
 
-- הסיכום וההסבר המורחב (`explain`) מקבלים גם את פירוש רש״י ואת ביאור שטיינזלץ מספריא לקטעי הסוגיה בלבד, לפי המספור הרציף של הגמרא. המודל מתבקש להבחין בין דברי הגמרא לבין פירושי המפרשים ולייחס להם חידושים ומחלוקות. היעד לסיכום הוא 40–70 מילים ולהרחבה 150–350 מילים ב־3 עד 5 פסקאות עם כותרות. בתחתית ההסבר מופיעים קישורים לפירושים שנשלחו למודל ופרטי המהדורות.
-- התרשים (`diagram`) מקבל רק את קטעי הסוגיה הממוספרים. כל שלב מפנה לקטע בגמרא. גם מיפוי הסוגיות מתבסס על הגמרא בלבד.
+To investigate a failure, look for a `warn` or `error` event with the same request ID. Logs include source references but omit API keys, source texts, prompts, and model responses.
 
-אם פירוש חסר, ההסבר נוצר בעזרת המקורות הזמינים. אחרי תקלה זמנית בשליפה השרת מנסה שוב בפתיחה הבאה. רק אם נוספו פירושים רלוונטיים נדרשת קריאת מודל נוספת לעדכון הסיכום וההסבר.
+## Storage and caching
 
-לצורך המבוא השרת אוסף בנפרד עד 5,000 תווים של רקע מהקטעים שלפני הסוגיה באותו עמוד, ובמידת הצורך גם מעד שני עמודים קודמים באותה מסכת. האיסוף נעצר בסימון פתיחת משנה. אם מקור קודם אינו זמין, ההסבר נוצר עם הרקע הזמין. הרקע אינו נכלל ב״לשון הסוגיה המלאה״ או במספור המקורות של התרשים.
+The server automatically creates an empty SQLite database on first use. Everyone using the same server shares its saved content. Bookmarks stay in each browser.
 
-בלי מפתח אפשר לפתוח תכנים שכבר נשמרו, אם כל המקורות הדרושים זמינים. כשמיפוי העמוד חלקי, הרשימה כוללת את הסוגיות שכבר מופו. אם המיפוי נכשל אפשר לנסות שוב.
+A **page** is one side of a folio (an *amud*). A **sugya** is a discussion that can span several pages. Each sugya has one lesson, regardless of which page you open it from.
 
-## מקורות ומגבלות
+- **Pages.** The server reads the source text and mapping from SQLite, fetches only missing texts from Sefaria, and maps only uncovered segments.
+- **Lessons.** The server loads the saved summary, extended explanation, and diagram. For a new lesson, it makes two model calls in parallel and saves the results together. Expanding the explanation requires no additional request.
+- **Commentary.** The server also caches commentary pages. When you open a lesson saved before commentary support was added, the server refreshes the summary and explanation if an API key and relevant commentary are available. It keeps the original diagram. If the refresh fails, the saved explanation remains available.
+- **Concurrent requests.** Requests for the same content within one server process share the work in progress. If loading fails or the model response fails validation, a later request can retry.
 
-- הנתונים על גבולות העמודים ב־37 מסכתות התקבלו מ־[Shape API](https://www.sefaria.org/api/shape/Talmud). הטקסט נטען מ־[Texts v3](https://developers.sefaria.org/reference/get-v3-texts) של ספריא, בגרסה העברית. השרת מציג את פרטי המהדורה והרישיון שהתקבלו.
-- יחידת הניתוח היא סוגיה. ברשימה מופיעות רק סוגיות שלפחות קטע אחד שלהן נמצא בעמוד הנבחר. השרת בודק כיסוי ורציפות של הקטעים ואת טווח ההפניות. בדיקות אלה אינן מאמתות את תוכן ההסבר. כדאי לעיין במקור.
-- היישום מיועד להרצה מקומית בלבד. הוא מאזין ב־127.0.0.1. אין בו חשבונות או מכסות שימוש.
-- בדיקות ה־SDK פועלות עם תשובות מדומות וללא חיוב.
-- [האיור וההנחיה ליצירתו](ARTWORK.md)
+Saved content survives restarts. Model and prompt changes apply only to newly generated content. To move the database, stop the server before copying the file. On systems with ephemeral disks, point `NEHIRA_DB_PATH` to persistent storage.
+
+## Content generation
+
+### Mapping a page
+
+The server sends the model only unmapped Gemara segments from the selected page and its immediate neighbors in the same tractate. If a sugya reaches the edge of the supplied text, the server adds one page in that direction and repeats the mapping until it finds the boundary or reaches the end of the tractate.
+
+Each sugya groups the questions, objections, answers, and evidence around one central issue. The number of sugyot varies by page.
+
+### Generating a lesson
+
+Both model calls receive the Gemara segments for the entire sugya, numbered consecutively across pages. Each call may incur a charge.
+
+- **Summary and explanation (`explain`).** The model also receives Rashi’s commentary and the Steinsaltz explanation from Sefaria, aligned with the numbered Gemara segments and limited to the sugya. The prompt asks the model to distinguish the Gemara from commentary and attribute interpretations and disagreements to the relevant commentators. It targets a 40–70 word summary and a 150–350 word explanation in 3–5 paragraphs with headings. Links to the supplied commentaries and edition details appear below the explanation.
+- **Diagram (`diagram`).** The model receives only the numbered Gemara segments. Each step cites a segment in the sugya.
+
+If commentary is missing, the server generates the explanation from the available sources. After a temporary fetch failure, it retries on the next visit. It requests an updated summary and explanation only if it finds additional relevant commentary.
+
+For the introduction, the server separately gathers up to 5,000 characters of preceding context from the same page and, if needed, up to two earlier pages in the same tractate. It stops at a marker indicating the start of a Mishnah. If a source is unavailable, the explanation uses the available context. This background appears only in the explanation and does not affect the full text of the sugya or the diagram’s citation numbers.
+
+## Sources and limitations
+
+- Page boundaries for 37 tractates come from Sefaria’s [Shape API](https://www.sefaria.org/api/shape/Talmud). The server fetches Hebrew text through [Texts v3](https://developers.sefaria.org/reference/get-v3-texts) and displays the edition and license details Sefaria provides.
+- The page lists only sugyot with at least one segment on the selected page. The server checks segment coverage, continuity, and citation ranges. These checks cannot verify the accuracy of an explanation. Consult the original text when studying.
+- Nehira is designed for local use and listens on `127.0.0.1`. It has no user accounts or usage quotas.
+- See [Artwork and generation prompt](ARTWORK.md) for details about the illustration.
