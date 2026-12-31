@@ -20,7 +20,7 @@ mise run dev
 
 ## כלי פיתוח
 
-- `mise tasks ls` מציגה את המשימות ותיאורן. `mise run ci` מפעילה את אותן בדיקות כמו משימת היישום ב־GitHub Actions. התקנת התלויות משותפת לבנייה ולבדיקות ורצה פעם אחת.
+- `mise tasks ls` מציגה את המשימות ותיאורן. `mise run ci` מריצה יחד את שתי משימות היישום של GitHub Actions, `mise run check` ו־`mise run build`. בהרצה מקומית זו התקנת התלויות משותפת לבנייה ולבדיקות ורצה פעם אחת.
 - להגדרות אישיות אפשר להשתמש ב־`mise.local.toml` שאינו נכלל ב־Git. את מפתח המודל שומרים ב־`.env`.
 - בעדכון כלי משנים את גרסתו ב־`mise.toml`, מריצים `mise lock` ובודקים את השינויים ב־`mise.lock`. בעדכון Bun מתאימים גם את `packageManager`, את `engines` ואת `@types/bun` ב־`package.json`, ומריצים `mise exec -- bun install` לעדכון `bun.lock`. מריצים `mise run ci` ושומרים את קובצי הנעילה המעודכנים ב־Git.
 

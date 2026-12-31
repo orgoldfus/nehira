@@ -12,9 +12,18 @@ env:
 
 jobs:
   app:
-    name: Format, lint, test and build
+    # main requires these exact status names. Both jobs use mise and Bun.
+    name: ${{ matrix.check }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: npm run test
+            task: check
+          - check: npm run build
+            task: build
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,7 +39,7 @@ jobs:
           version: ${{ env.MISE_VERSION }}
           cache: false
           install_args: --locked
-      - run: mise run ci
+      - run: mise run ${{ matrix.task }}
 
   secrets:
     name: Secret scan

@@ -47,10 +47,14 @@ run = ["bun fmt --check src server test", "mise fmt --check"]
 description = "Format the source and mise configuration"
 run = ["bun run format", "mise fmt"]
 
-[tasks.ci]
-description = "Validate mise tasks and run the application checks and build"
-depends = ["format-check", "lint", "test", "build"]
+[tasks.check]
+description = "Validate mise tasks, check formatting, lint and run tests"
+depends = ["format-check", "lint", "test"]
 run = "mise tasks validate"
+
+[tasks.ci]
+description = "Run both application jobs from GitHub Actions"
+depends = ["check", "build"]
 
 [tasks.secrets]
 description = "Scan Git history for secrets with redacted output"
