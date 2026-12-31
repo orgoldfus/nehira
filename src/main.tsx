@@ -441,7 +441,7 @@ function LessonPage({
   )
 }
 
-function TopicList({
+export function TopicList({
   page,
   saved,
   persist,
@@ -670,4 +670,5 @@ function App() {
     </>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+if (typeof document !== 'undefined')
+  createRoot(document.getElementById('root')!).render(<App />)

@@ -4,7 +4,7 @@ import { hebrew, locationOf, pages } from './study.ts'
 import { changeDaf, filterBooks } from './navigation.ts'
 import './BookPicker.css'
 
-const compact = window.matchMedia('(max-width: 650px)')
+const compact = globalThis.window?.matchMedia('(max-width: 650px)')
 
 function subscribeToWidth(update: () => void) {
   compact.addEventListener('change', update)
