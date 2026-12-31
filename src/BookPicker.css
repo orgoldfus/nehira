@@ -1,0 +1,146 @@
+/* Hallmark · component: tractate combobox · genre: editorial · theme: Nehira · states: local search · v2.0.0 */
+/* Critique: The opening view should leave the catalogue behind one field. */
+:root {
+  --field-edge: #818d98;
+  --field-paper: #fffefa;
+  --field-highlight: #edf2f5;
+}
+html,
+body {
+  overflow-x: clip;
+}
+
+.index-head form {
+  border-color: var(--field-edge);
+  padding-block: 0;
+}
+.index-head input {
+  height: 44px;
+}
+
+.book-picker {
+  width: min(390px, 89%);
+  margin: clamp(32px, 12svh, 112px) auto 24px;
+}
+.study-question {
+  width: min(243px, 100%);
+}
+.study-question img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5779 / 1680;
+}
+.book-picker .study-question {
+  width: min(220px, 100%);
+  margin: 0 auto 18px;
+}
+.book-picker [role='search'] {
+  border: 1px solid var(--field-edge);
+  border-radius: 8px;
+  background: var(--field-paper);
+}
+.book-picker [role='search']:focus-within {
+  border-color: var(--navy);
+  outline: 2px solid var(--navy);
+  outline-offset: -2px;
+}
+.book-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--soft);
+}
+.book-field > svg {
+  position: absolute;
+  inset-inline-start: 16px;
+  pointer-events: none;
+}
+.book-field input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0;
+  padding-inline-start: 48px;
+  font: inherit;
+  font-size: 17px;
+  color: var(--ink);
+  border: 0;
+  background: none;
+}
+.book-field input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+.book-field button {
+  width: 48px;
+  height: 48px;
+}
+.book-field button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.book-field input:focus-visible,
+.book-field button[aria-expanded]:focus-visible {
+  outline: 0;
+}
+.book-field button:focus-visible {
+  outline-offset: -4px;
+  border-radius: 8px;
+}
+.book-picker ul {
+  max-height: min(280px, 38dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border-radius: 0 0 8px 8px;
+}
+.book-picker li,
+.book-picker [role='status'] {
+  border-top: 1px solid var(--line);
+  padding: 12px 16px;
+}
+.book-picker li {
+  font: 510 20px/1.25 var(--serif);
+  cursor: pointer;
+}
+.book-picker [role='status'] {
+  color: var(--soft);
+}
+@media (hover: hover) {
+  .book-picker li:hover,
+  .book-field button:hover {
+    color: var(--gold);
+  }
+}
+.book-picker li[aria-selected='true'],
+.book-picker li:active {
+  background: var(--field-highlight);
+}
+.book-field button:active {
+  color: var(--navy);
+}
+.book-field :disabled {
+  color: var(--soft);
+  background: var(--line);
+  cursor: not-allowed;
+}
+
+.book-field input:first-child {
+  padding-inline-start: 16px;
+  font-weight: 500;
+}
+.book-picker .page-form {
+  margin-top: 20px;
+  gap: 20px 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.book-picker select,
+.book-picker .sides {
+  border-color: var(--field-edge);
+  background: var(--field-paper);
+  height: 52px;
+}
+.book-picker .primary {
+  margin-top: 4px;
+}

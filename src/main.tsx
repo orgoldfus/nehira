@@ -1,0 +1,678 @@
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  BookOpen,
+  Bookmark,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ArrowUpLeft,
+  CircleHelp,
+  Users,
+  MessageCircleQuestion,
+  Lightbulb,
+  ScrollText,
+  X,
+  Trash2,
+  LibraryBig,
+  RefreshCw,
+} from 'lucide-react'
+import '@fontsource-variable/frank-ruhl-libre'
+import '@fontsource-variable/heebo'
+import '@fontsource/noto-serif-hebrew/hebrew-400.css'
+import './style.css'
+import {
+  opening,
+  citation,
+  continuation,
+  type GuideLesson,
+  topicAt,
+  locationOf,
+  pages,
+  sourceUrl,
+  type Lesson,
+  type Page,
+  type Step,
+  type PageTopic,
+} from './study.ts'
+import { BookPicker } from './Picker.tsx'
+import { route } from './navigation.ts'
+
+function go(ref: string, start = 0) {
+  location.hash = ref + '/' + start
+}
+
+function useLoad<T>(path: string) {
+  const [result, set] = useState<{ path: string; data?: T; error?: string }>({
+    path: '',
+  })
+  const [retry, count] = useState(0)
+  useEffect(() => {
+    if (!path) return
+    const abort = new AbortController()
+    fetch(path, { signal: abort.signal })
+      .then(async (res) => {
+        const data = await res.json()
+        if (!res.ok) throw Error(data.error || 'אירעה שגיאה בטעינה')
+        if (!abort.signal.aborted) set({ path, data })
+      })
+      .catch((err) => {
+        if (!abort.signal.aborted)
+          set({
+            path,
+            error:
+              err instanceof SyntaxError ? 'אירעה שגיאה בטעינה' : err.message,
+          })
+      })
+    return () => abort.abort()
+  }, [path, retry])
+  return {
+    ...(result.path === path ? result : {}),
+    reload: () => {
+      set({ path: '' })
+      count((n) => n + 1)
+    },
+  }
+}
+
+function Header({ open }: { open: (name: 'help' | 'saved') => void }) {
+  return (
+    <header>
+      <div className="top">
+        <a className="brand" href="#" aria-label="נהירא – בחירת מסכת">
+          <img src="/book.svg" alt="" />
+          <svg className="wordmark" viewBox="0 0 2260 876" aria-hidden="true">
+            <use href="/nehira.svg#wordmark" />
+          </svg>
+        </a>
+        <div className="utilities">
+          <button onClick={() => open('saved')}>
+            <Bookmark />
+            שמורים
+          </button>
+          <button aria-label="עזרה" title="עזרה" onClick={() => open('help')}>
+            <CircleHelp />
+          </button>
+        </div>
+      </div>
+    </header>
+  )
+}
+
+type Saved = { ref: string; start: number; title: string }
+function getSaved(): Saved[] {
+  try {
+    return JSON.parse(localStorage.getItem('nehira-saved') || '[]')
+  } catch {
+    return []
+  }
+}
+function Dialog({
+  children,
+  close,
+}: {
+  children: ReactNode
+  close: () => void
+}) {
+  const el = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = el.current!
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return (
+    <dialog
+      aria-labelledby="dialog-title"
+      ref={el}
+      onCancel={(e) => {
+        e.stopPropagation()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target === el.current) close()
+      }}
+    >
+      <section>
+        <button className="close" aria-label="סגירה" onClick={close}>
+          <X />
+        </button>
+        {children}
+      </section>
+    </dialog>
+  )
+}
+function Status({
+  error,
+  reload,
+  pageRef,
+  children,
+}: {
+  error?: string
+  reload: () => void
+  pageRef?: string
+  children: ReactNode
+}) {
+  if (!error) {
+    const page = pageRef && locationOf(pageRef)
+    return (
+      <div className={page ? 'loading loading-page' : 'loading'} role="status">
+        <div className="loading-art" aria-hidden="true">
+          {page && (
+            <img
+              className="loading-scene"
+              src={'/tractates/' + page.book + '.webp'}
+              alt=""
+            />
+          )}
+        </div>
+        {page && <strong>{page.caption}</strong>}
+        <span>{children}</span>
+      </div>
+    )
+  }
+  return (
+    <div className="status" role="status">
+      {error}
+      <button onClick={reload}>
+        <RefreshCw />
+        ניסיון חוזר
+      </button>
+    </div>
+  )
+}
+function Connector({
+  count,
+  merge = false,
+}: {
+  count: number
+  merge?: boolean
+}) {
+  return (
+    <div className={'connector ' + (merge ? 'merge' : '')} aria-hidden="true">
+      {count > 1 && (
+        <div className="fork" style={{ width: 100 - 100 / count + '%' }} />
+      )}
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className={'stem ' + (count === 2 ? 'pair' : '')}>
+          <i />
+        </div>
+      ))}
+    </div>
+  )
+}
+function Diagram({
+  lesson,
+  show,
+}: {
+  lesson: Lesson
+  show: (s: Step) => void
+}) {
+  return (
+    <div className="diagram">
+      {lesson.rows.map((row, i) => {
+        const previous = lesson.rows[i - 1]?.length
+        return (
+          <React.Fragment key={i}>
+            {previous > 1 && <Connector count={previous} merge />}
+            {i > 0 && (previous === 1 || row.length > 1) && (
+              <Connector count={row.length} />
+            )}
+            <div className={'row count' + row.length}>
+              {row.map((s, j) => {
+                const many = row.length > 1
+                const Icon = many
+                  ? Users
+                  : i === 0
+                    ? BookOpen
+                    : s.label === 'מעשה'
+                      ? ScrollText
+                      : /שאלה|קושיה/.test(s.label)
+                        ? MessageCircleQuestion
+                        : Lightbulb
+                const variant = many
+                  ? 'v' + j
+                  : !i
+                    ? 'root'
+                    : Icon === Lightbulb
+                      ? 'answer'
+                      : 'plain'
+                return (
+                  <div className="slot" key={j}>
+                    <button
+                      className={'node ' + variant}
+                      onClick={() => show(s)}
+                    >
+                      <span>
+                        <Icon />
+                        {s.label}
+                      </span>
+                      <strong>{s.title}</strong>
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </React.Fragment>
+        )
+      })}
+    </div>
+  )
+}
+type Bookmarks = {
+  saved: Saved[]
+  persist: (items: Saved[]) => void
+}
+
+function SaveTopic({
+  pageRef,
+  topic,
+  saved,
+  persist,
+}: Bookmarks & { pageRef: string; topic: PageTopic }) {
+  const matches = (s: Saved) =>
+    topic.parts.some(
+      (part) =>
+        part.ref === s.ref && s.start >= part.start && s.start <= part.end,
+    )
+  const marked = saved.some(matches)
+  const label = marked ? 'הסרה מהשמורים' : 'שמירה'
+  return (
+    <button
+      className="save"
+      aria-label={label + ' של הסוגיה ' + topic.title}
+      title={label}
+      aria-pressed={marked}
+      onClick={() =>
+        persist(
+          marked
+            ? saved.filter((s) => !matches(s))
+            : [
+                { ref: pageRef, start: topic.start, title: topic.title },
+                ...saved,
+              ],
+        )
+      }
+    >
+      <Bookmark fill={marked ? 'currentColor' : 'none'} />
+    </button>
+  )
+}
+
+function LessonPage({
+  page,
+  topic,
+  saved,
+  persist,
+}: Bookmarks & {
+  page: Page
+  topic: PageTopic
+}) {
+  const {
+    data: lesson,
+    error,
+    reload,
+  } = useLoad<GuideLesson>('/api/lesson/' + page.ref + '/' + topic.start)
+  const [selected, show] = useState<Step | null>(null)
+  const main = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+    main.current?.focus({ preventScroll: true })
+  }, [])
+  const first = locationOf(topic.parts[0].ref)
+  const last = locationOf(topic.parts.at(-1)!.ref)
+  const source = selected && lesson && citation(lesson.sources, selected.source)
+  return (
+    <main
+      className="lesson-page"
+      ref={main}
+      tabIndex={-1}
+      aria-labelledby="lesson-title"
+    >
+      <div className="lesson-actions">
+        <button
+          className="back"
+          onClick={() => {
+            if (history.state?.fromList) history.back()
+            else location.replace('#' + page.ref + '/0')
+          }}
+        >
+          <ChevronRight />
+          חזרה לסוגיות
+        </button>
+        <SaveTopic
+          pageRef={page.ref}
+          topic={topic}
+          saved={saved}
+          persist={persist}
+        />
+      </div>
+      <div className="lesson-text">
+        <div className="trail">
+          {first.caption}
+          {topic.parts.length > 1 && ' – ' + last.amudLabel}
+        </div>
+        <h1 id="lesson-title">{topic.title}</h1>
+        {lesson && <p>{lesson.summary}</p>}
+      </div>
+      {lesson ? (
+        <>
+          <details className="lesson-panel expanded">
+            <summary>
+              הסבר מורחב לסוגיה <ChevronDown aria-hidden="true" />
+            </summary>
+            <div className="expanded-text">
+              {lesson.expanded.map(({ heading, body }, index) => (
+                <section key={index}>
+                  <h2>{heading}</h2>
+                  <p>{body}</p>
+                </section>
+              ))}
+              {!!lesson.aids?.length && (
+                <footer>
+                  מקורות עזר לסיכום ולהסבר
+                  {lesson.aids.map(({ ref, name, page, edition, license }) => (
+                    <div key={ref}>
+                      <a href={sourceUrl(ref)} target="_blank" rel="noreferrer">
+                        {name} על {locationOf(page).caption}
+                      </a>
+                      {' · '}
+                      {edition} {license && <bdi>({license})</bdi>}
+                    </div>
+                  ))}
+                </footer>
+              )}
+            </div>
+          </details>
+          <details className="lesson-panel full-source">
+            <summary>
+              לשון הסוגיה המלאה <ChevronDown aria-hidden="true" />
+            </summary>
+            {lesson.sources.map((part) => (
+              <section key={part.ref}>
+                <a
+                  href={sourceUrl(part.ref + '.' + part.start)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {locationOf(part.ref).caption} <ArrowUpLeft />
+                </a>
+                {part.text.map((line, i) => (
+                  <p key={part.start + i}>{line}</p>
+                ))}
+                <footer>
+                  {part.edition} ({part.license})
+                </footer>
+              </section>
+            ))}
+          </details>
+          <Diagram lesson={lesson} show={show} />
+          <footer>
+            ההסבר נוצר בעזרת בינה מלאכותית. כדאי לבדוק אותו מול המקור.
+          </footer>
+        </>
+      ) : (
+        <Status error={error} reload={reload}>
+          מכין סיכום, הסבר ותרשים…
+        </Status>
+      )}
+      {selected && source && (
+        <Dialog close={() => show(null)}>
+          <div className="trail">{selected.label}</div>
+          <h2 id="dialog-title">{selected.title}</h2>
+          <p>{selected.detail}</p>
+          <blockquote>{source.text}</blockquote>
+          <a
+            target="_blank"
+            rel="noreferrer"
+            href={sourceUrl(source.ref + '.' + source.segment)}
+          >
+            {locationOf(source.ref).caption}, קטע {source.segment} בספריא{' '}
+            <ArrowUpLeft />
+          </a>
+        </Dialog>
+      )}
+    </main>
+  )
+}
+
+function TopicList({
+  page,
+  saved,
+  persist,
+  reload,
+}: Bookmarks & {
+  page: Page
+  reload: () => void
+}) {
+  const { book, caption } = locationOf(page.ref)
+  const refs = pages(book)
+  const index = refs.indexOf(page.ref)
+  const previous = refs[index - 1]
+  const following = refs[index + 1]
+  useLayoutEffect(() => {
+    const { scrollTop, selected } = history.state ?? {}
+    if (selected) {
+      window.scrollTo(0, scrollTop)
+      document
+        .getElementById('topic-' + selected)
+        ?.focus({ preventScroll: true })
+    }
+  }, [])
+  function explain(e: React.MouseEvent<HTMLAnchorElement>, t: PageTopic) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0)
+      return
+    e.preventDefault()
+    history.replaceState({ scrollTop: window.scrollY, selected: t.start }, '')
+    go(page.ref, t.start)
+    history.replaceState({ fromList: true }, '')
+  }
+  return (
+    <main className="topic-list">
+      <div className="pager">
+        <button
+          aria-label="לעמוד הקודם"
+          disabled={!previous}
+          onClick={() => go(previous)}
+        >
+          <ChevronRight />
+        </button>
+        <h1>
+          <a href={'#pick/' + page.ref} title="בחירת דף ועמוד">
+            {caption}
+            <ChevronDown />
+          </a>
+        </h1>
+        <button
+          aria-label="לעמוד הבא"
+          disabled={!following}
+          onClick={() => go(following)}
+        >
+          <ChevronLeft />
+        </button>
+      </div>
+      <div className="topic-heading">
+        <h2>סוגיות בעמוד</h2>
+        <a target="_blank" rel="noreferrer" href={sourceUrl(page.ref)}>
+          המקור בספריא
+          <ArrowUpLeft />
+        </a>
+      </div>
+      {page.incomplete && (
+        <div className="notice" role="status">
+          {page.warning ? (
+            <>
+              {page.warning}
+              <button onClick={reload}>
+                <RefreshCw />
+                ניסיון חוזר
+              </button>
+            </>
+          ) : page.topics.length ? (
+            'מציג רק את הסוגיות שכבר מופו.'
+          ) : (
+            'עדיין אין מיפוי סוגיות לעמוד הזה.'
+          )}
+        </div>
+      )}
+      {page.topics.length > 0 && (
+        <ul aria-label="סוגיות בעמוד">
+          {page.topics.map((t) => {
+            const note = continuation(t, page.ref)
+            return (
+              <li key={t.start}>
+                <SaveTopic
+                  pageRef={page.ref}
+                  topic={t}
+                  saved={saved}
+                  persist={persist}
+                />
+                <a
+                  className="topic-row"
+                  id={'topic-' + t.start}
+                  href={'#' + page.ref + '/' + t.start}
+                  onClick={(e) => explain(e, t)}
+                >
+                  <span>
+                    <strong>{t.title}</strong>
+                    {note && <span className="continuation">{note}</span>}
+                    <small>{opening(page.text[t.start - 1] ?? '')}</small>
+                  </span>
+                  <ChevronLeft />
+                </a>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <footer>
+        {page.edition} ({page.license})
+      </footer>
+    </main>
+  )
+}
+
+function App() {
+  const [at, setAt] = useState(() => route(location.hash))
+  const [modal, open] = useState<'help' | 'saved' | null>(null)
+  const [saved, update] = useState<Saved[]>(getSaved)
+  const {
+    data: page,
+    error,
+    reload,
+  } = useLoad<Page>(at.ref ? '/api/page/' + at.ref : '')
+  // Older bookmarks may point to a segment inside the current topic.
+  const topic = page && topicAt(page.topics, at.start)
+  useEffect(() => {
+    document.title =
+      (topic ? topic.title + ' · ' : '') +
+      (at.ref
+        ? locationOf(at.ref).caption
+        : at.pick
+          ? 'מסכת ' + locationOf(at.pick).name
+          : 'בחירת מסכת') +
+      ' | נהירא'
+  }, [at.ref, at.pick, topic])
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [at.ref, at.pick])
+  useEffect(() => {
+    const read = () => {
+      setAt(route(location.hash))
+      open(null)
+    }
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
+  }, [])
+  function persist(next: Saved[]) {
+    update(next)
+    try {
+      localStorage.setItem('nehira-saved', JSON.stringify(next))
+    } catch {
+      /* Session only */
+    }
+  }
+  return (
+    <>
+      <Header open={open} />
+      {!at.ref ? (
+        <BookPicker key={at.pick} initialRef={at.pick} />
+      ) : page && topic ? (
+        <LessonPage
+          key={page.ref + '/' + topic.start}
+          page={page}
+          topic={topic}
+          saved={saved}
+          persist={persist}
+        />
+      ) : page ? (
+        <TopicList
+          key={page.ref}
+          page={page}
+          saved={saved}
+          persist={persist}
+          reload={reload}
+        />
+      ) : (
+        <Status error={error} reload={reload} pageRef={at.ref}>
+          מכין את רשימת הסוגיות…
+        </Status>
+      )}
+      {modal && (
+        <Dialog close={() => open(null)}>
+          {modal === 'help' ? (
+            <>
+              <h2 id="dialog-title">איך לומדים בנהירא?</h2>
+              <p>
+                בחרו מסכת, דף ועמוד. מצאו את הסוגיה לפי הכותרת ומילות הפתיחה בדף
+                שלפניכם. לחצו עליה לסיכום ולתרשים המהלך. פתחו את ״הסבר מורחב
+                לסוגיה״ כדי להכיר את הרקע ולהבין איך התפתח הדיון. לחיצה על שלב
+                בתרשים תציג הסבר ואת לשון הגמרא.
+              </p>
+              <p>
+                סוגיה שנמשכת בין עמודים מופיעה בכל אחד מהם. ההסבר והתרשים מקיפים
+                את כל המהלך. ״לשון הסוגיה המלאה״ מציגה את המקור לפי סדר העמודים.
+                הסימניות נשמרות בדפדפן הזה.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 id="dialog-title">סוגיות שמורות</h2>
+              {!saved.length && (
+                <p>
+                  עדיין אין סוגיות שמורות. לחצו על הסימנייה ליד כותרת הסוגיה כדי
+                  לחזור אליה בהמשך.
+                </p>
+              )}
+              {saved.map((s) => (
+                <div key={s.ref + s.start} className="saved">
+                  <button
+                    onClick={() => {
+                      go(s.ref, s.start)
+                      open(null)
+                    }}
+                  >
+                    <LibraryBig />
+                    {locationOf(s.ref).caption} · {s.title}
+                  </button>
+                  <button
+                    aria-label="הסרה"
+                    onClick={() => persist(saved.filter((t) => s !== t))}
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+        </Dialog>
+      )}
+    </>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)

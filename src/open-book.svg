@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 150"
+     fill="none" stroke="#193955" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="paper">
+      <stop stop-color="#fcf5e4"/>
+      <stop offset=".45" stop-color="#fffefa"/>
+      <stop offset=".88" stop-color="#fbf8ef"/>
+      <stop offset="1" stop-color="#e3ddcf"/>
+    </linearGradient>
+    <g id="half">
+      <!-- Cloth binding and gilt edge -->
+      <path fill="#193955" d="M160 78H40L5 121v6l141 3q4 5 14 5Z"/>
+      <path stroke="#dca955" d="M10 124l138 3q5 5 12 5"/>
+      <path fill="#f2e6ca" stroke-width="1.6"
+            d="M160 69L44 61l-31 51v9q96-8 134 5l13 3Z"/>
+      <path stroke="#916c3c" stroke-width=".9"
+            d="M19 118Q107 108 151 124M42 113Q100 105 143 119M16 115l19-3"/>
+      <!-- Fanned leaves -->
+      <path fill="#fffaf0" stroke-width="1.5"
+            d="M160 68Q127 46 43 62l-30 52q95-18 147 12Z"/>
+      <path fill="#f8f2e4" stroke-width="1.3"
+            d="M160 68Q121 43 42 60l-27 51q90-20 145 10Z"/>
+      <path stroke="#987846" d="M23 107q74-17 125 8"/>
+      <path fill="url(#paper)" stroke-width="1.8"
+            d="M160 68C132 49 84 47 46 59L16 108C65 95 121 96 160 115Z"/>
+      <!-- Running head, central Gemara text and wrapping commentaries -->
+      <g id="print" stroke-linecap="butt">
+        <path stroke="#ae762f" stroke-width="2.3"
+              d="M54.6 61.4Q59.5 60.3 64.5 59.5
+                 M82.2 57.4Q88 57 93.7 57
+                 M98.8 57.1Q107 57.3 114.9 58.3
+                 M119.7 59Q125.1 59.9 130.3 61.1
+                 M144.6 65.6Q148.2 67 151.6 68.7"/>
+        <path stroke-width="2.4" stroke-dasharray="6 2.4 4 1.4 3 2.2 7 1.5 4 1.5"
+              d="M69.5 65.3Q103.8 61.2 134.3 69.3
+                 M67.1 70.4Q102.3 66.2 133.5 74.3
+                 M75.8 74.4Q105.9 72.4 132.7 79.2
+                 M73.7 79.5Q97.9 77.9 120.3 81.7
+                 M71.6 84.5Q96.3 82.9 119.3 86.7"/>
+        <path stroke-width="1.35" stroke-dasharray="4 1.2 2 1 5 1.3 3 1.2" opacity=".76"
+              d="M49.1 68.4Q55.7 66.9 62.5 65.8
+                 M140.6 70.8Q146.4 72.7 151.8 75.3
+                 M47.1 71.9Q53.9 70.4 60.8 69.3
+                 M140.2 74.2Q146.1 76.1 151.6 78.7
+                 M45.1 75.5Q52 73.9 59.1 72.8
+                 M139.7 77.5Q145.8 79.5 151.4 82
+                 M43.2 79Q55.5 76.2 68.3 74.9
+                 M139.3 80.9Q145.5 82.9 151.2 85.4
+                 M41.2 82.5Q53.8 79.7 66.7 78.3
+                 M127.8 81.4Q140.1 84.1 151 88.8
+                 M39.3 86Q52 83.1 65.2 81.8
+                 M127.1 84.8Q139.7 87.5 150.8 92.2
+                 M37.3 89.5Q50.3 86.6 63.6 85.3
+                 M126.5 88.2Q139.3 90.9 150.6 95.6
+                 M35.3 93Q63.1 87 91.1 87.6
+                 M99 88Q127.1 89.7 150.4 99
+                 M33.4 96.5Q61.6 90.4 90 91.1
+                 M98 91.4Q126.5 93.1 150.2 102.4
+                 M31.4 100Q53.6 95.3 76.2 94.6
+                 M109.2 95.9Q131.2 98.5 150 105.7"/>
+      </g>
+    </g>
+  </defs>
+  <use href="#half"/>
+  <use href="#half" transform="translate(320 0) scale(-1 1)"/>
+  <path fill="#d6a04c" stroke="#8e6025"
+        d="M209 101l13-2 8 44-8-5-6 7Z"/>
+  <path stroke="#ffdf9e" d="M219 103l6 34"/>
+  <linearGradient id="leaf" x1="0" x2=".9" y1="0" y2=".5">
+    <stop stop-color="#f6ebd4"/>
+    <stop offset=".55" stop-color="#fffefa"/>
+    <stop offset="1" stop-color="#fbf4e4"/>
+  </linearGradient>
+  <style>
+    #turn { display: none }
+    #turn:target { display: inline }
+  </style>
+  <clipPath id="page-edge">
+    <use href="#page"/>
+  </clipPath>
+  <!-- Only the animated version references #turn. -->
+  <g id="turn">
+    <animate attributeName="opacity" dur="2.2s" repeatCount="indefinite"
+      keyTimes="0;.78;.85;1" values="1;1;0;0"/>
+    <path id="page" fill="url(#leaf)" stroke-width="1.8">
+      <animate attributeName="d" dur="2.2s" repeatCount="indefinite"
+        keyTimes="0;.14;.27;.39;.51;.64;.78;1"
+        values="
+          M160 68C132 49 84 47 46 59L16 108C65 95 121 96 160 115Z;
+          M160 68C136 44 97 42 49 43L20 91C66 89 120 86 160 115Z;
+          M160 68C144 38 117 22 84 14L66 61C100 67 132 76 160 115Z;
+          M160 68C154 37 155 18 166 4L166 49C153 66 153 88 160 115Z;
+          M160 68C173 39 199 20 236 14L254 61C210 65 180 80 160 115Z;
+          M160 68C184 44 223 42 271 43L300 91C254 89 200 86 160 115Z;
+          M160 68C188 49 236 47 274 59L304 108C255 95 199 96 160 115Z;
+          M160 68C188 49 236 47 274 59L304 108C255 95 199 96 160 115Z"/>
+    </path>
+    <!-- Anchor the same print at the spine. Shear for lift before foreshortening. -->
+    <g clip-path="url(#page-edge)">
+      <g transform="translate(160 68)">
+        <animateTransform attributeName="transform" type="scale" additive="sum"
+          dur="2.2s" repeatCount="indefinite" keyTimes="0;.14;.27;.39;.51;.64;.78;1"
+          values="1 1;.97 1;.65 1;0 1;-.65 1;-.97 1;-1 1;-1 1"/>
+        <g>
+          <animateTransform attributeName="transform" type="skewY"
+            dur="2.2s" repeatCount="indefinite" keyTimes="0;.14;.27;.39;.51;.64;.78;1"
+            values="0;7;20;24;20;7;0;0"/>
+          <use href="#print" transform="translate(-160 -68)"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
