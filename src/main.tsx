@@ -496,13 +496,7 @@ function TopicList({
           <ChevronLeft />
         </button>
       </div>
-      <div className="topic-heading">
-        <h2>סוגיות בעמוד</h2>
-        <a target="_blank" rel="noreferrer" href={sourceUrl(page.ref)}>
-          המקור בספריא
-          <ArrowUpLeft />
-        </a>
-      </div>
+      <h2 className="topic-heading">סוגיות בעמוד</h2>
       {page.incomplete && (
         <div className="notice" role="status">
           {page.warning ? (

@@ -18,7 +18,7 @@ function start() {
   function get(path: string, init?: RequestInit) {
     return fetch(new URL(path, server.url), init)
   }
-  return { get, readPage, readLesson }
+  return { url: server.url, get, readPage, readLesson }
 }
 
 test('only local, valid API requests reach the library', async () => {
@@ -54,6 +54,26 @@ test('only local, valid API requests reach the library', async () => {
   expect((await get('/api/lesson/Berakhot.2a/1')).status).toBe(404)
   expect(readLesson).toHaveBeenCalledWith(page.ref, 1)
 })
+
+test.skipIf(process.platform !== 'darwin' && !Bun.which('google-chrome'))(
+  'the topic list shows its heading without a Sefaria link',
+  async () => {
+    const { url } = start()
+    await using view = new Bun.WebView({
+      backend: process.platform === 'darwin' ? 'webkit' : 'chrome',
+    })
+    await view.navigate(`${url}#${page.ref}/0`)
+    await view.scrollTo('main h2')
+    expect(
+      await view.evaluate('document.querySelector("main h2").textContent'),
+    ).toBe('סוגיות בעמוד')
+    expect(
+      await view.evaluate(
+        `document.querySelectorAll('main a[href*="sefaria.org"]').length`,
+      ),
+    ).toBe(0)
+  },
+)
 
 test('link previews can read the Hebrew card without running the app', async () => {
   const { get, readPage, readLesson } = start()

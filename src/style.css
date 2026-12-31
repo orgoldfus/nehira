@@ -72,7 +72,6 @@ header {
 .order div,
 .index-head form,
 .sides,
-.topic-heading,
 .pager,
 .topic-list li,
 .lesson-actions,
@@ -331,42 +330,32 @@ select {
   min-width: 44px;
   min-height: 44px;
 }
-.topic-heading,
 .lesson-actions,
 .topic-row {
   justify-content: space-between;
 }
 .topic-heading {
   margin-top: 24px;
-  padding-block: 4px;
+  padding-block: 12px;
   border-bottom: 1px solid var(--line);
-}
-.topic-heading h2 {
   font-size: 21px;
   color: var(--gold);
 }
-.topic-heading a,
 .notice {
   color: var(--soft);
   font-size: 15px;
-}
-.topic-heading a,
-.notice button {
-  min-height: 44px;
-}
-.topic-heading svg,
-.notice svg {
-  width: 16px;
-}
-.notice {
   padding: 24px 0;
   text-align: center;
 }
 .notice button {
   display: flex;
+  min-height: 44px;
   margin: 4px auto 0;
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+.notice svg {
+  width: 16px;
 }
 .topic-list ul {
   list-style: none;
