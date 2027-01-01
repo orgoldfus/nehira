@@ -1,0 +1,5 @@
+import '@fontsource-variable/frank-ruhl-libre'
+import '@fontsource-variable/heebo'
+import './reader.css'
+import '../StudyMode.css'
+import '../Diagram.css'

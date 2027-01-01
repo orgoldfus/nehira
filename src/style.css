@@ -76,8 +76,7 @@ header {
 .topic-list li,
 .lesson-actions,
 .saved,
-.status,
-.node span {
+.status {
   display: flex;
   align-items: center;
 }
@@ -458,7 +457,7 @@ body:has(dialog[open]) {
   font-size: 17px;
   line-height: 1.75;
 }
-.lesson-page > footer {
+.lesson-content > footer {
   padding-inline: 16px;
 }
 .trail {
@@ -532,158 +531,6 @@ body:has(dialog[open]) {
 .full-source section {
   padding: 16px 0;
   border-top: 1px solid var(--line);
-}
-.diagram {
-  padding: 12px 24px 30px;
-  --wire: #92a6b8;
-}
-.slot {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.row,
-.connector {
-  display: flex;
-  max-width: 920px;
-  margin: auto;
-}
-.slot {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  padding: 0 10px;
-}
-.node {
-  flex-direction: column;
-  gap: 5px;
-  background: var(--tint, #fff);
-  border: 1px solid var(--border, #c6d4df);
-  box-shadow: 0 2px 3px #23446309;
-  border-radius: 12px;
-  padding: 13px 19px;
-  min-height: 87px;
-  width: min(100%, 420px);
-}
-.node:hover:not(:disabled) {
-  box-shadow: 0 3px 12px #24395218;
-  border-color: var(--accent, #5b7994);
-  color: inherit;
-}
-.node span {
-  font-size: 16px;
-  font-weight: 620;
-  gap: 7px;
-  color: var(--accent, #395e83);
-}
-.node strong {
-  font-size: 17px;
-  font-weight: 500;
-  line-height: 1.45;
-}
-.root {
-  background: var(--navy);
-  color: white;
-  border-color: var(--navy);
-  width: min(100%, 398px);
-  box-shadow: 0 3px 6px #18355020;
-}
-.root:hover:not(:disabled) {
-  background: #214c71;
-  color: white;
-}
-.root span {
-  color: #ffe1a9;
-  font-size: 15px;
-}
-.root strong {
-  font-size: 20px;
-  font-weight: 550;
-}
-
-.v0,
-.v1,
-.v2 {
-  --accent: #284f6d;
-  --tint: #f3f7fa;
-  --border: #c7d5e1;
-}
-.answer {
-  --accent: #346957;
-  --tint: #f1f8f4;
-  --border: #bdd7cb;
-}
-:is(.v0, .v1, .v2) span {
-  font-size: 18px;
-  font-weight: 650;
-}
-.count2 .node,
-.count3 .node {
-  padding: 14px 9px;
-  min-height: 95px;
-}
-.connector {
-  position: relative;
-  height: 42px;
-}
-.connector:has(.fork) {
-  height: 55px;
-}
-.stem {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  position: relative;
-}
-.stem:before,
-.connector:has(.pair):before {
-  position: absolute;
-  content: '';
-  width: 1.5px;
-  inset-block: 0;
-  background: var(--wire);
-  left: calc(50% - 0.75px);
-}
-.stem i,
-.merge:after {
-  position: absolute;
-  bottom: 2px;
-  width: 8px;
-  height: 8px;
-  border: solid var(--wire);
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
-}
-.fork {
-  height: 50%;
-  position: absolute;
-  inset-block-start: 50%;
-  left: 50%;
-  transform: translateX(-50%);
-  border: 1.5px solid var(--wire);
-  border-bottom: none;
-  border-radius: 10px 10px 0 0;
-}
-.fork + .stem:before,
-.fork ~ .stem:last-child:before {
-  display: none;
-}
-.connector:has(.pair):before {
-  bottom: 50%;
-}
-.merge {
-  transform: scaleY(-1);
-}
-.merge i {
-  display: none;
-}
-.merge:after {
-  content: '';
-  top: 2px;
-  left: calc(50% - 4px);
-  transform: rotate(225deg);
-}
-.merge:has(+ .connector):after {
-  display: none;
 }
 dialog {
   color: var(--ink);
@@ -1006,44 +853,6 @@ dialog a {
   .lesson-text p {
     font-size: 16px;
   }
-  .diagram {
-    padding: 21px 6px;
-  }
-  .slot {
-    padding: 0 3px;
-  }
-  .node {
-    padding: 10px;
-    min-height: 74px;
-  }
-  .node strong {
-    font-size: 16px;
-  }
-  .root strong {
-    font-size: 17px;
-  }
-  .count3 .node,
-  .count2 .node {
-    padding: 10px 3px;
-    justify-content: flex-start;
-    gap: 6px;
-  }
-  .count3 .node span,
-  .count2 .node span {
-    flex-direction: column;
-    font-size: 15px;
-    gap: 4px;
-  }
-  .count3 .node strong,
-  .count2 .node strong {
-    font-size: 14px;
-  }
-  .connector:has(.fork) {
-    height: 38px;
-  }
-  .connector {
-    height: 32px;
-  }
   dialog section {
     padding: 24px;
   }
@@ -1074,4 +883,207 @@ dialog a {
     width: 61px;
     height: 61px;
   }
+}
+
+dialog a.show-daf {
+  display: flex;
+  justify-content: center;
+  background: var(--navy);
+  color: white;
+  border-radius: 10px;
+  min-height: 46px;
+  margin-bottom: 14px;
+}
+.topic-list:has(.study-mode) {
+  margin-top: 0;
+}
+.topic-list .study-mode {
+  margin-block: 12px;
+}
+.lesson-actions:has(.study-mode) {
+  width: 100%;
+  padding-inline: max(4%, (100% - 920px) / 2);
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 332px) 1fr;
+}
+.lesson-actions:has(.study-mode) .back {
+  justify-self: start;
+}
+.lesson-actions:has(.study-mode) .save {
+  justify-self: end;
+}
+.topic-list li:has([aria-current='location']) {
+  background: #faf2dd;
+  border-radius: 10px;
+  padding-inline: 10px;
+}
+.lesson-page .node[aria-current='step'] {
+  outline: 3px solid #c08931;
+  outline-offset: 1px;
+}
+@media (max-width: 650px) {
+  .lesson-actions:has(.study-mode) {
+    grid-template-columns: 1fr auto;
+    padding-bottom: 8px;
+  }
+  .lesson-actions .study-mode {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .lesson-page:has(.study-mode) :is(summary, .node, a) {
+    scroll-margin-top: 110px;
+  }
+}
+
+/* On a wide screen the reader and the lesson each own their scrolling. */
+#root:has(> .split-daf) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+#root:has(> .split-daf) header {
+  grid-column: 1 / -1;
+}
+#root:has(> .split-daf) .top {
+  height: 58px;
+  width: calc(100% - 48px);
+}
+#root > iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-inline-end: 1px solid var(--line);
+}
+.split-daf + :is(.topic-list, .loading, .status) {
+  overflow: auto;
+}
+.split-daf + .lesson-page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding-bottom: 0;
+}
+.split-daf + .lesson-page .lesson-content {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.split-daf + .lesson-page .lesson-text {
+  margin-block: 16px 6px;
+}
+.split-daf + .lesson-page .lesson-text h1 {
+  font-size: 26px;
+  margin: 0;
+}
+.split-daf + .lesson-page .lesson-text .trail {
+  display: none;
+}
+.split-daf + .lesson-page .lesson-actions {
+  min-height: 61px;
+  width: 100%;
+  padding-inline: 4%;
+}
+.split-daf + .lesson-page .diagram {
+  padding: 8px 12px 16px;
+}
+.split-daf + .lesson-page .slot {
+  padding-inline: 6px;
+}
+.split-daf + .lesson-page .node {
+  scroll-margin-block: 20px;
+  min-height: 74px;
+  padding: 10px 8px;
+}
+.split-daf + .lesson-page .connector {
+  height: 32px;
+}
+.split-daf + .lesson-page .connector:has(.fork) {
+  height: 40px;
+}
+.lesson-more > summary,
+.step-explanation summary {
+  width: fit-content;
+  margin-inline: auto;
+  cursor: pointer;
+  color: var(--gold);
+}
+.lesson-more > summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 12px;
+}
+.lesson-more[open] > summary svg {
+  transform: rotate(180deg);
+}
+.lesson-more > p {
+  margin: 10px auto 16px;
+  width: min(90%, 660px);
+  line-height: 1.7;
+}
+.diagram-heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--soft);
+  font-size: 15px;
+  margin: 10px 5% 6px;
+}
+.diagram-heading::before,
+.diagram-heading::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+.step-explanation {
+  border-top: 1px solid #d5c6a8;
+  background: #f7f4ed;
+  padding: 6px 5% 12px;
+}
+.step-explanation nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--soft);
+  font-size: 15px;
+}
+.step-explanation button {
+  color: var(--navy);
+  font-weight: 550;
+  min-height: 40px;
+}
+.step-explanation > div {
+  max-height: 20dvh;
+  overflow: auto;
+  line-height: 1.55;
+}
+.step-explanation strong {
+  font-size: 17px;
+}
+.step-explanation summary {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+.step-explanation a {
+  color: #265983;
+}
+
+#root > .mobile-daf {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  border: 0;
+  background: var(--paper);
+}
+#root > iframe[inert] {
+  visibility: hidden;
+}
+#root:has(> .mobile-daf:not([inert]), > .daf-pending + .mobile-daf) > header {
+  display: none;
+}
+.daf-pending {
+  padding: 24px 12px;
+}
+.daf-pending:has(+ .split-daf),
+.split-daf {
+  grid-area: 2 / 1;
 }

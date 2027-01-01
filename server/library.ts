@@ -116,8 +116,9 @@ export function createLibrary(
     }
   }
 
-  function readPage(ref: string) {
-    return share('page', requests, ref, async () => {
+  function readPage(ref: string, savedOnly = false) {
+    const request = savedOnly ? 'saved:' + ref : ref
+    return share('page', requests, request, async () => {
       const page = await readSource(ref)
       const complete = (topics: PageTopic[]) =>
         topics.reduce((n, t) => n + t.end - t.start + 1, 0) === page.text.length
@@ -130,7 +131,7 @@ export function createLibrary(
             : 'miss',
       })
       let warning
-      if (!complete(topics) && services.canGenerate) {
+      if (!savedOnly && !complete(topics) && services.canGenerate) {
         try {
           await ensureMapped(page)
         } catch (error) {
@@ -143,17 +144,20 @@ export function createLibrary(
     })
   }
 
-  async function readLesson(ref: string, start: number) {
+  async function readLesson(ref: string, start: number, savedOnly = false) {
     const matches = (t: PageTopic) => t.start === start
     const topic =
-      db.topics(ref).find(matches) ?? (await readPage(ref)).topics.find(matches)
+      db.topics(ref).find(matches) ??
+      (savedOnly ? undefined : (await readPage(ref)).topics.find(matches))
     if (!topic) return
     const key = keyOf(topic)
-    return share('lesson', lessons, key, async () => {
+    const request = savedOnly ? 'saved:' + key : key
+    return share('lesson', lessons, request, async () => {
       const saved = db.lesson(key)
       summarize({
         lessonCache: saved ? 'hit' : 'miss',
       })
+      if (savedOnly && !saved) return
       const sources = await excerpts(topic.parts, readSource)
       const lines = sources.flatMap((p) => p.text)
       const range = { title: topic.title, start: 1, end: lines.length }
@@ -167,6 +171,9 @@ export function createLibrary(
         (!services.canGenerate || (saved?.aids && !saved.retryAids))
       )
         return previous
+      // Let the reader display cached prose, but allow the next explicit
+      // lesson request to retry missing commentary.
+      if (savedOnly && previous) return { ...previous, incomplete: true }
       if (!services.canGenerate) throw Error('No model configured')
       const { aids, retry } = await readCommentaries(topic.parts, readSource)
       const credits = aids.map((aid) => aid.source)

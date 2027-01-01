@@ -248,6 +248,12 @@ test('legacy lessons keep their diagram and refresh prose only after a commentar
     },
   })
   const read = () => library.readLesson(ref, 1)
+  const preview = () => library.readLesson(ref, 1, true)
+  expect(await preview()).toMatchObject({
+    incomplete: true,
+    summary: result.summary,
+  })
+  expect(calls).toBe(0)
   expect((await read())?.summary).toBe(result.summary)
   expect(db.lesson(key)).toStrictEqual(result)
   expect((await read())?.summary).toBe('פירושים 1')
@@ -256,11 +262,41 @@ test('legacy lessons keep their diagram and refresh prose only after a commentar
   ])
   expect(calls).toBe(2)
   offline = false
+  expect(await preview()).toMatchObject({
+    incomplete: true,
+    summary: 'פירושים 1',
+  })
+  expect(calls).toBe(2)
   const updated = await read()
   expect(updated?.summary).toBe('פירושים 2')
   expect(updated?.rows).toStrictEqual(result.rows)
   expect(updated?.sources.map((s) => s.ref)).toStrictEqual([ref])
   expect(await read()).toStrictEqual(updated)
+  expect(await preview()).toStrictEqual(updated)
   expect(calls).toBe(3)
   expect(db.lesson(key)?.retryAids).toBe(false)
+})
+
+test('background reading never maps or generates, even when a key is available', async () => {
+  const db = openDatabase(':memory:')
+  onTestFinished(db.close)
+  const ref = 'Berakhot.2a'
+  let calls = 0
+  const generate = async (): Promise<never> => {
+    calls++
+    throw Error('unexpected generation')
+  }
+  const library = createLibrary(db, {
+    canGenerate: true,
+    fetchSource,
+    mapTopics: generate,
+    explain: generate,
+  })
+  expect((await library.readPage(ref, true)).incomplete).toBe(true)
+  expect(await library.readLesson(ref, 1, true)).toBeUndefined()
+  db.saveTopics([{ title: 'סוגיה', parts: [{ ref, start: 1, end: 4 }] }])
+  expect(await library.readLesson(ref, 1, true)).toBeUndefined()
+  db.saveLesson(ref + ':1', result)
+  expect((await library.readLesson(ref, 1, true))?.summary).toBe(result.summary)
+  expect(calls).toBe(0)
 })

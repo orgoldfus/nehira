@@ -136,3 +136,49 @@ For the introduction, the server separately gathers up to 5,000 characters of pr
 - The page lists only sugyot with at least one segment on the selected page. The server checks segment coverage, continuity, and citation ranges. These checks cannot verify the accuracy of an explanation. Consult the original text when studying.
 - The Nehira logo pairs the [Hebrew wordmark](public/nehira.svg) with an [open book](public/book.svg).
 - See [Artwork and generation prompt](ARTWORK.md) for details about the illustration.
+
+### Berakhot 2a prototype
+
+Run `mise run build` and `OPENAI_API_KEY='' mise run start`, then open
+[Berakhot 2a](http://127.0.0.1:5173/daf/index.html). The reader fetches the
+[experimental TorahLM layout](https://torahlm.org/daf/api) and TorahApp
+renderer directly in the browser. It requires internet access. The reader
+retains the provider's credit and uses the William Davidson edition for
+noncommercial study. No layout data goes into SQLite.
+
+At widths of 1024 CSS pixels and above, the printed page and the diagram
+appear side by side. Select a passage to follow its discussion or use the
+diagram to step through multiple explanations of the same passage. On
+smaller screens, use **תרשים** and **דף גמרא** to switch views in place.
+The printed page stays mounted while studying this amud. The original
+bilingual TorahApp credit appears at the foot of the page and zooms with it.
+
+Free reading requests saved data in the background with `?saved`. These
+requests skip mapping and lesson generation. The wide view loads the lesson
+automatically. With an API key configured, opening an uncached discussion
+or requesting its diagram can trigger generation.
+
+### Railway review environments
+
+Railway creates an isolated volume for each `*-pr-<number>` environment.
+On its first start the server downloads `nehira.sqlite` from the private
+review bucket, checks the database and installs it only if the file is absent.
+Subsequent deploys keep that PR's copy. Review environments disable model
+generation. On the mobile prototype branch, open `/index.html` for the
+regular study app and `/daf/index.html` for the reader.
+
+The service uses two server-only JSON variables with fields `endpoint`,
+`bucketName`, `region`, `accessKeyId` and `secretAccessKey`.
+
+- `NEHIRA_REVIEW_SOURCE` holds read-only credentials for the dedicated snapshot
+  bucket. The PR inherits these from the base environment. Only allow trusted
+  PRs to run with access to this copy of study data.
+- `NEHIRA_REVIEW_PUBLISH` uses Railway references to the current environment's
+  own bucket. Only production publishes. Never copy literal production write
+  credentials into a PR. The server publishes a consistent SQLite snapshot
+  on startup and checks for changes every five minutes. If publishing fails,
+  existing snapshots remain available and the server retries.
+
+Use a bucket dedicated to the study cache. Keep user data and credentials out
+of the database. The production server continues to require its existing
+volume and never initializes it from a review snapshot.

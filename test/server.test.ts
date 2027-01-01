@@ -50,9 +50,9 @@ test('only local, valid API requests reach the library', async () => {
   expect(response.headers.get('cache-control')).toBe('no-store')
   expect(response.headers.get('x-request-id')).toBeTruthy()
   expect(await response.json()).toEqual(page)
-  expect(readPage).toHaveBeenCalledWith(page.ref)
+  expect(readPage).toHaveBeenCalledWith(page.ref, false)
   expect((await get('/api/lesson/Berakhot.2a/1')).status).toBe(404)
-  expect(readLesson).toHaveBeenCalledWith(page.ref, 1)
+  expect(readLesson).toHaveBeenCalledWith(page.ref, 1, false)
 })
 
 test('link previews can read the Hebrew card without running the app', async () => {
@@ -94,6 +94,9 @@ test('link previews can read the Hebrew card without running the app', async () 
 
 test('development serves the bundled app and public artwork only', async () => {
   const { get } = start()
+  const reader = await get('/daf/index.html')
+  expect(reader.status).toBe(200)
+  expect(await reader.text()).toContain('ברכות ב ע״א')
   const html = await (await get('/')).text()
   expect(html).toContain('id="root"')
   const script = html.match(/<script[^>]+src="([^"]+)"/)?.[1]
@@ -113,4 +116,13 @@ test('development serves the bundled app and public artwork only', async () => {
   ]) {
     expect((await get(path)).status, path).toBe(404)
   }
+})
+
+test('the reader can request saved data without generation', async () => {
+  const { get, readPage, readLesson } = start()
+  await get('/api/page/Berakhot.2a?saved')
+  await get('/api/lesson/Berakhot.2a/1?saved')
+  expect(readPage).toHaveBeenCalledWith(page.ref, true)
+  expect(readLesson).toHaveBeenCalledWith(page.ref, 1, true)
+  expect((await get('/daf/frame.html')).status).toBe(200)
 })

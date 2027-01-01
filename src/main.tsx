@@ -14,10 +14,6 @@ import {
   ChevronRight,
   ArrowUpLeft,
   CircleHelp,
-  Users,
-  MessageCircleQuestion,
-  Lightbulb,
-  ScrollText,
   X,
   Trash2,
   LibraryBig,
@@ -36,44 +32,71 @@ import {
   locationOf,
   pages,
   sourceUrl,
-  type Lesson,
   type Page,
   type Step,
   type PageTopic,
 } from './study.ts'
 import { BookPicker, ProjectCredit } from './Picker.tsx'
+import { Diagram } from './Diagram.tsx'
+import { StudyMode, StudyLink, StudyNavigation } from './StudyMode.tsx'
+import { DafPane, useWide } from './daf/Split.tsx'
+import {
+  amud,
+  atStep,
+  dafLink,
+  lessonGuide,
+  readerRoute,
+  readerOrdinal,
+  type Guide,
+  type Position,
+  readerLink,
+  splitLink,
+  splitPosition,
+  total,
+} from './daf/guide.ts'
 import { route } from './navigation.ts'
 
 function go(ref: string, start = 0) {
   location.hash = ref + '/' + start
 }
 
-function useLoad<T>(path: string) {
-  const [result, set] = useState<{ path: string; data?: T; error?: string }>({
+function useLoad<T>(path: string, savedOnly = false) {
+  const [result, set] = useState<{
+    path: string
+    data?: T
+    error?: string
+    partial?: boolean
+  }>({
     path: '',
   })
   const [retry, count] = useState(0)
+  // A background miss or partial mapping must not prevent an explicit
+  // request from loading the full discussion.
+  const current = result.path === path && (savedOnly || !result.partial)
+  const loaded = current && !!result.data
   useEffect(() => {
-    if (!path) return
+    if (!path || loaded) return
     const abort = new AbortController()
-    fetch(path, { signal: abort.signal })
+    fetch(path + (savedOnly ? '?saved' : ''), { signal: abort.signal })
       .then(async (res) => {
         const data = await res.json()
         if (!res.ok) throw Error(data.error || 'אירעה שגיאה בטעינה')
-        if (!abort.signal.aborted) set({ path, data })
+        if (!abort.signal.aborted)
+          set({ path, data, partial: savedOnly && data.incomplete })
       })
       .catch((err) => {
         if (!abort.signal.aborted)
           set({
             path,
+            partial: savedOnly,
             error:
               err instanceof SyntaxError ? 'אירעה שגיאה בטעינה' : err.message,
           })
       })
     return () => abort.abort()
-  }, [path, retry])
+  }, [path, retry, savedOnly, loaded])
   return {
-    ...(result.path === path ? result : {}),
+    ...(current ? result : {}),
     reload: () => {
       set({ path: '' })
       count((n) => n + 1)
@@ -186,84 +209,6 @@ function Status({
     </div>
   )
 }
-function Connector({
-  count,
-  merge = false,
-}: {
-  count: number
-  merge?: boolean
-}) {
-  return (
-    <div className={'connector ' + (merge ? 'merge' : '')} aria-hidden="true">
-      {count > 1 && (
-        <div className="fork" style={{ width: 100 - 100 / count + '%' }} />
-      )}
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className={'stem ' + (count === 2 ? 'pair' : '')}>
-          <i />
-        </div>
-      ))}
-    </div>
-  )
-}
-function Diagram({
-  lesson,
-  show,
-}: {
-  lesson: Lesson
-  show: (s: Step) => void
-}) {
-  return (
-    <div className="diagram">
-      {lesson.rows.map((row, i) => {
-        const previous = lesson.rows[i - 1]?.length
-        return (
-          <React.Fragment key={i}>
-            {previous > 1 && <Connector count={previous} merge />}
-            {i > 0 && (previous === 1 || row.length > 1) && (
-              <Connector count={row.length} />
-            )}
-            <div className={'row count' + row.length}>
-              {row.map((s, j) => {
-                const many = row.length > 1
-                const Icon = many
-                  ? Users
-                  : i === 0
-                    ? BookOpen
-                    : s.label === 'מעשה'
-                      ? ScrollText
-                      : /שאלה|קושיה/.test(s.label)
-                        ? MessageCircleQuestion
-                        : Lightbulb
-                const variant = many
-                  ? 'v' + j
-                  : !i
-                    ? 'root'
-                    : Icon === Lightbulb
-                      ? 'answer'
-                      : 'plain'
-                return (
-                  <div className="slot" key={j}>
-                    <button
-                      className={'node ' + variant}
-                      onClick={() => show(s)}
-                    >
-                      <span>
-                        <Icon />
-                        {s.label}
-                      </span>
-                      <strong>{s.title}</strong>
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          </React.Fragment>
-        )
-      })}
-    </div>
-  )
-}
 type Bookmarks = {
   saved: Saved[]
   persist: (items: Saved[]) => void
@@ -304,20 +249,29 @@ function SaveTopic({
   )
 }
 
+type StudyPosition = ReturnType<typeof splitPosition> & {
+  steps: Guide['steps']
+  follow: (segment: number, ordinal?: number) => void
+}
+
 function LessonPage({
+  result,
+  position,
+  split,
   page,
   topic,
+  resume,
   saved,
   persist,
 }: Bookmarks & {
+  result: ReturnType<typeof useLoad<GuideLesson>>
+  position: StudyPosition
+  split: boolean
   page: Page
   topic: PageTopic
+  resume: boolean
 }) {
-  const {
-    data: lesson,
-    error,
-    reload,
-  } = useLoad<GuideLesson>('/api/lesson/' + page.ref + '/' + topic.start)
+  const { data: lesson, error, reload } = result
   const [selected, show] = useState<Step | null>(null)
   const main = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
@@ -327,6 +281,82 @@ function LessonPage({
   const first = locationOf(topic.parts[0].ref)
   const last = locationOf(topic.parts.at(-1)!.ref)
   const source = selected && lesson && citation(lesson.sources, selected.source)
+  const { steps } = position
+  const active = split || resume ? position.step : undefined
+  const daf = selected && lesson && readerLink(lesson, selected)
+  const readerStep = resume ? active : steps[0]?.step
+  const switchHref = lesson && readerStep && readerLink(lesson, readerStep)
+  const current = steps.findIndex((entry) => entry.step === active)
+  function followStep(index: number) {
+    position.follow(topic.start, index + 1)
+  }
+  useLayoutEffect(() => {
+    if (split) show(null)
+    const node = main.current?.querySelector('.node[aria-current=step]')
+    if (!node) return
+    if (!split) {
+      node.scrollIntoView({ block: 'center' })
+      return
+    }
+    const reveal = () => node.scrollIntoView({ block: 'nearest' })
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(main.current!.querySelector('.lesson-content')!)
+    return () => observer.disconnect()
+  }, [active, split])
+  const materials = lesson && (
+    <>
+      <details className="lesson-panel expanded">
+        <summary>
+          הסבר מורחב לסוגיה <ChevronDown aria-hidden="true" />
+        </summary>
+        <div className="expanded-text">
+          {lesson.expanded.map(({ heading, body }, index) => (
+            <section key={index}>
+              <h2>{heading}</h2>
+              <p>{body}</p>
+            </section>
+          ))}
+          {!!lesson.aids?.length && (
+            <footer>
+              מקורות עזר לסיכום ולהסבר
+              {lesson.aids.map(({ ref, name, page, edition, license }) => (
+                <div key={ref}>
+                  <a href={sourceUrl(ref)} target="_blank" rel="noreferrer">
+                    {name} על {locationOf(page).caption}
+                  </a>
+                  {' · '}
+                  {edition} {license && <bdi>({license})</bdi>}
+                </div>
+              ))}
+            </footer>
+          )}
+        </div>
+      </details>
+      <details className="lesson-panel full-source">
+        <summary>
+          לשון הסוגיה המלאה <ChevronDown aria-hidden="true" />
+        </summary>
+        {lesson.sources.map((part) => (
+          <section key={part.ref}>
+            <a
+              href={sourceUrl(part.ref + '.' + part.start)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {locationOf(part.ref).caption} <ArrowUpLeft />
+            </a>
+            {part.text.map((line, i) => (
+              <p key={part.start + i}>{line}</p>
+            ))}
+            <footer>
+              {part.edition} ({part.license})
+            </footer>
+          </section>
+        ))}
+      </details>
+    </>
+  )
   return (
     <main
       className="lesson-page"
@@ -345,6 +375,12 @@ function LessonPage({
           <ChevronRight />
           חזרה לסוגיות
         </button>
+        {page.ref === amud && !split && (
+          <StudyMode
+            active="lesson"
+            href={switchHref || '/daf/index.html?segment=' + position.segment}
+          />
+        )}
         <SaveTopic
           pageRef={page.ref}
           topic={topic}
@@ -352,74 +388,95 @@ function LessonPage({
           persist={persist}
         />
       </div>
-      <div className="lesson-text">
-        <div className="trail">
-          {first.caption}
-          {topic.parts.length > 1 && ' – ' + last.amudLabel}
+      <div className="lesson-content">
+        <div className="lesson-text">
+          <div className="trail">
+            {first.caption}
+            {topic.parts.length > 1 && ' – ' + last.amudLabel}
+          </div>
+          <h1 id="lesson-title">{topic.title}</h1>
+          {lesson && !split && <p>{lesson.summary}</p>}
         </div>
-        <h1 id="lesson-title">{topic.title}</h1>
-        {lesson && <p>{lesson.summary}</p>}
+        {lesson ? (
+          <>
+            {split ? (
+              <details className="lesson-more">
+                <summary>
+                  סיכום, הסבר ומקורות <ChevronDown />
+                </summary>
+                <p>{lesson.summary}</p>
+                {materials}
+              </details>
+            ) : (
+              materials
+            )}
+            {split && <div className="diagram-heading">תרשים הסוגיה</div>}
+            <Diagram
+              lesson={lesson}
+              current={(s) => s === active}
+              show={(s) => {
+                const index = steps.findIndex((entry) => entry.step === s)
+                if (index >= 0) followStep(index)
+                if (!split || index < 0) show(s)
+              }}
+            />
+            <footer>
+              ההסבר נוצר בעזרת בינה מלאכותית. כדאי לבדוק אותו מול המקור.
+            </footer>
+          </>
+        ) : (
+          <Status error={error} reload={reload}>
+            מכין סיכום, הסבר ותרשים…
+          </Status>
+        )}
       </div>
-      {lesson ? (
-        <>
-          <details className="lesson-panel expanded">
-            <summary>
-              הסבר מורחב לסוגיה <ChevronDown aria-hidden="true" />
-            </summary>
-            <div className="expanded-text">
-              {lesson.expanded.map(({ heading, body }, index) => (
-                <section key={index}>
-                  <h2>{heading}</h2>
-                  <p>{body}</p>
-                </section>
-              ))}
-              {!!lesson.aids?.length && (
-                <footer>
-                  מקורות עזר לסיכום ולהסבר
-                  {lesson.aids.map(({ ref, name, page, edition, license }) => (
-                    <div key={ref}>
-                      <a href={sourceUrl(ref)} target="_blank" rel="noreferrer">
-                        {name} על {locationOf(page).caption}
-                      </a>
-                      {' · '}
-                      {edition} {license && <bdi>({license})</bdi>}
-                    </div>
-                  ))}
-                </footer>
-              )}
-            </div>
-          </details>
-          <details className="lesson-panel full-source">
-            <summary>
-              לשון הסוגיה המלאה <ChevronDown aria-hidden="true" />
-            </summary>
-            {lesson.sources.map((part) => (
-              <section key={part.ref}>
-                <a
-                  href={sourceUrl(part.ref + '.' + part.start)}
-                  target="_blank"
-                  rel="noreferrer"
+      {split && lesson && (
+        <section className="step-explanation" aria-label="הסבר השלב">
+          {active && current >= 0 ? (
+            <>
+              <nav aria-label="מעבר בין שלבים">
+                <button
+                  disabled={!current}
+                  onClick={() => followStep(current - 1)}
                 >
-                  {locationOf(part.ref).caption} <ArrowUpLeft />
-                </a>
-                {part.text.map((line, i) => (
-                  <p key={part.start + i}>{line}</p>
-                ))}
-                <footer>
-                  {part.edition} ({part.license})
-                </footer>
-              </section>
-            ))}
-          </details>
-          <Diagram lesson={lesson} show={show} />
-          <footer>
-            ההסבר נוצר בעזרת בינה מלאכותית. כדאי לבדוק אותו מול המקור.
-          </footer>
-        </>
-      ) : (
-        <Status error={error} reload={reload}>
-          מכין סיכום, הסבר ותרשים…
-        </Status>
+                  <ChevronRight />
+                  השלב הקודם
+                </button>
+                <span>
+                  שלב {current + 1} מתוך {steps.length}
+                </span>
+                <button
+                  disabled={current + 1 === steps.length}
+                  onClick={() => followStep(current + 1)}
+                >
+                  השלב הבא
+                  <ChevronLeft />
+                </button>
+              </nav>
+              <div key={current} aria-live="polite">
+                <strong>
+                  {active.label} · {active.title}
+                </strong>
+                <p>{active.detail}</p>
+                <details>
+                  <summary>לשון הגמרא</summary>
+                  <blockquote>
+                    {citation(lesson.sources, active.source).text}
+                  </blockquote>
+                  <a
+                    href={sourceUrl(amud + '.' + position.segment)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    קטע {position.segment} בספריא <ArrowUpLeft />
+                  </a>
+                </details>
+              </div>
+            </>
+          ) : (
+            <p>אין שלב בתרשים שמפנה ישירות לקטע הזה.</p>
+          )}
+        </section>
       )}
       {selected && source && (
         <Dialog close={() => show(null)}>
@@ -427,6 +484,11 @@ function LessonPage({
           <h2 id="dialog-title">{selected.title}</h2>
           <p>{selected.detail}</p>
           <blockquote>{source.text}</blockquote>
+          {daf && !split && (
+            <StudyLink className="show-daf" href={daf}>
+              <BookOpen /> הצגה בצורת הדף
+            </StudyLink>
+          )}
           <a
             target="_blank"
             rel="noreferrer"
@@ -443,14 +505,20 @@ function LessonPage({
 
 export function TopicList({
   page,
+  resume,
   saved,
   persist,
   reload,
 }: Bookmarks & {
   page: Page
+  resume?: number
   reload: () => void
 }) {
+  const wide = useWide()
   const { book, caption } = locationOf(page.ref)
+  const segment =
+    page.ref === amud && resume && resume <= total ? resume : undefined
+  const active = segment && topicAt(page.topics, segment)
   const refs = pages(book)
   const index = refs.indexOf(page.ref)
   const previous = refs[index - 1]
@@ -474,6 +542,14 @@ export function TopicList({
   }
   return (
     <main className="topic-list">
+      {page.ref === amud && !wide && (
+        <StudyMode
+          active="lesson"
+          href={
+            segment ? '/daf/index.html?segment=' + segment : '/daf/index.html'
+          }
+        />
+      )}
       <div className="pager">
         <button
           aria-label="לעמוד הקודם"
@@ -528,6 +604,7 @@ export function TopicList({
                 />
                 <a
                   className="topic-row"
+                  aria-current={active === t ? 'location' : undefined}
                   id={'topic-' + t.start}
                   href={'#' + page.ref + '/' + t.start}
                   onClick={(e) => explain(e, t)}
@@ -551,17 +628,78 @@ export function TopicList({
   )
 }
 
+function studyLocation() {
+  const daf = location.pathname === '/daf/index.html'
+  return { ...(daf ? readerRoute(location.search) : route(location.hash)), daf }
+}
+
 function App() {
-  const [at, setAt] = useState(() => route(location.hash))
+  const [at, setAt] = useState(studyLocation)
+  const split = useWide() && at.ref === amud
+  const reading = at.daf && !split
+  const [picker, showPicker] = useState(false)
+  const savedOnly = reading && !at.resume && !picker
   const [modal, open] = useState<'help' | 'saved' | null>(null)
   const [saved, update] = useState<Saved[]>(getSaved)
   const {
     data: page,
     error,
     reload,
-  } = useLoad<Page>(at.ref ? '/api/page/' + at.ref : '')
+  } = useLoad<Page>(at.ref ? '/api/page/' + at.ref : '', savedOnly)
   // Older bookmarks may point to a segment inside the current topic.
   const topic = page && topicAt(page.topics, at.start)
+  const result = useLoad<GuideLesson>(
+    topic ? '/api/lesson/' + at.ref + '/' + topic.start : '',
+    savedOnly,
+  )
+  const guide =
+    at.ref === amud && topic && result.data
+      ? lessonGuide(topic, result.data)
+      : undefined
+  const steps = guide?.steps ?? []
+  const ordinal = at.start
+    ? readerOrdinal(steps, at.resume, reading ? at.start : undefined)
+    : undefined
+  const position = splitPosition(steps, at.start || at.resume || 1, ordinal)
+  function follow(segment: number, ordinal?: number) {
+    if (!at.start) {
+      go(amud, segment)
+      return
+    }
+    if (segment === position.segment && !ordinal) return
+    history.replaceState(history.state, '', splitLink(segment, ordinal))
+    setAt(studyLocation())
+  }
+  // Both modes share the current lesson, including the ordinal for parallel steps.
+  const selection: Position =
+    !split && guide && ordinal
+      ? atStep(guide, ordinal - 1)
+      : { index: position.segment - 1 }
+  function navigate(href: string) {
+    history.pushState(null, '', href)
+    setAt(studyLocation())
+    open(null)
+    showPicker(false)
+  }
+  function select(next: Position) {
+    if (split) return follow(next.index + 1)
+    history.replaceState(
+      history.state,
+      '',
+      dafLink(
+        next.index + 1,
+        next.step === undefined ? undefined : next.step + 1,
+      ),
+    )
+    setAt(studyLocation())
+  }
+  useLayoutEffect(() => {
+    if (split && at.daf) {
+      showPicker(false)
+      history.replaceState(history.state, '', splitLink(at.start, at.resume))
+      setAt(studyLocation())
+    }
+  }, [split, at])
   useEffect(() => {
     document.title =
       (topic ? topic.title + ' · ' : '') +
@@ -577,11 +715,16 @@ function App() {
   }, [at.ref, at.pick])
   useEffect(() => {
     const read = () => {
-      setAt(route(location.hash))
+      setAt(studyLocation())
       open(null)
+      showPicker(false)
     }
     window.addEventListener('hashchange', read)
-    return () => window.removeEventListener('hashchange', read)
+    window.addEventListener('popstate', read)
+    return () => {
+      window.removeEventListener('hashchange', read)
+      window.removeEventListener('popstate', read)
+    }
   }, [])
   function persist(next: Saved[]) {
     update(next)
@@ -592,21 +735,44 @@ function App() {
     }
   }
   return (
-    <>
+    <StudyNavigation.Provider value={navigate}>
       <Header open={open} />
-      {!at.ref ? (
+      {at.ref === amud && (
+        <DafPane
+          pane={split}
+          visible={reading || split}
+          picker={picker}
+          showPicker={showPicker}
+          selection={selection}
+          select={select}
+          available={guide}
+          failed={
+            !!error ||
+            !!result.error ||
+            (!!page && !topic) ||
+            (!!result.data && !guide)
+          }
+          retry={topic ? result.reload : reload}
+        />
+      )}
+      {reading ? null : !at.ref ? (
         <BookPicker key={at.pick} initialRef={at.pick} />
       ) : page && topic ? (
         <LessonPage
           key={page.ref + '/' + topic.start}
+          result={result}
+          split={split}
+          position={{ ...position, steps, follow }}
           page={page}
           topic={topic}
+          resume={!!at.resume || at.start !== topic.start}
           saved={saved}
           persist={persist}
         />
       ) : page ? (
         <TopicList
           key={page.ref}
+          resume={at.resume}
           page={page}
           saved={saved}
           persist={persist}
@@ -667,7 +833,7 @@ function App() {
           )}
         </Dialog>
       )}
-    </>
+    </StudyNavigation.Provider>
   )
 }
 if (typeof document !== 'undefined')
