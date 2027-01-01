@@ -1,24 +1,48 @@
-# נהירא
+<h1 align="center">
+  <a href="https://nehira.up.railway.app/">
+    <img src="public/nehira-share.jpg" width="520" alt="נהירא – מדריך לסוגיות התלמוד הבבלי">
+  </a>
+</h1>
 
-מדריך לסוגיות התלמוד הבבלי לצד דף הגמרא הפתוח. בוחרים מסכת, דף ועמוד, ומזהים את הסוגיה לפי הכותרת ומילות הפתיחה. לחיצה על סוגיה פותחת עמוד עצמאי עם סיכום קצר ותרשים של מהלך הדיון. אפשר לשמור את הסוגיה בסימנייה בראש העמוד או לפתוח את הקישור אליה בלשונית חדשה. ״הסבר מורחב לסוגיה״ נפתח מתחת לסיכום ומציג את הרקע, המושגים, מהלך הדיון ומה התברר בסופו. לחיצה על שלב בתרשים מציגה הסבר וקטע מקור. ״חזרה לסוגיות״ מחזירה לרשימה. לחיצה על מראה המקום בראש העמוד מאפשרת להחליף דף. לצד שם הסוגיה מופיע ״המשך מהעמוד הקודם״ או ״מסתיים בעמוד הבא״ לפי הצורך. מילות הפתיחה הן מהעמוד שבחרתם. ההסבר, התרשים והסימנייה משותפים לכל העמודים של אותה סוגיה. ״לשון הסוגיה המלאה״ פותחת את הקטעים מכל העמודים לפי הסדר, עם קישורים לספריא.
+<p align="center">
+  Nehira is a Hebrew study guide to the Babylonian Talmud.
+</p>
+
+<div dir="rtl">
+
+[פתחו את נהירא](https://nehira.up.railway.app/) לצד דף הגמרא ובחרו מסכת, דף ועמוד. מצאו את הסוגיה לפי הכותרת ומילות הפתיחה. לחצו על הכותרת כדי לקרוא סיכום קצר ולראות את מהלך הדיון בתרשים.
+
+- לחצו על שלב בתרשים כדי לראות את ההסבר לצד לשון הגמרא.
+- פתחו את ״הסבר מורחב לסוגיה״ כדי להכיר את הרקע והמושגים ולהבין איך התפתח הדיון ומה התברר בסופו.
+- פתחו את ״לשון הסוגיה המלאה״ כדי לקרוא את המקור לפי סדר העמודים, עם קישורים לספריא.
+- לחצו על הסימנייה כדי לחזור לסוגיה דרך ״שמורים״ באותו דפדפן.
+- כדי לעבור לדף אחר, בחרו ״חזרה לסוגיות״ ולחצו על מראה המקום בראש הרשימה.
+
+**סוגיה שנמשכת על פני כמה עמודים** מופיעה בכל אחד מהם עם מילות הפתיחה מאותו עמוד. הסיכום, ההסבר, התרשים והסימנייה משותפים לכל העמודים של הסוגיה.
+
+</div>
 
 ## Getting started
 
-Install [mise](https://mise.jdx.dev/getting-started.html) 2026.12.22 or later. After cloning the repository, review the tasks in `mise.toml`. Run all commands from the repository root.
+Install [mise](https://mise.jdx.dev/getting-started.html) 2026.12.22 or later. After cloning the repository, review [mise.toml](mise.toml) and run commands from the repository root.
 
-If you're starting with an empty database, [configure an OpenAI API key](#configuration) before your first study session. Opening a page or a lesson can trigger paid API calls.
+**To run without OpenAI calls**, override any key in `.env` for this session. You can browse tractates, see previously mapped discussions and read saved lessons. A new local database starts empty.
+
+```sh
+OPENAI_API_KEY='' mise run dev
+```
+
+**To map pages and generate lessons**, [configure an OpenAI API key](#configuration) and start the server normally. Opening a page or lesson can trigger paid API calls.
 
 ```sh
 mise run dev
 ```
 
-This command installs Bun 1.5.0 from `mise.lock`, installs the dependencies pinned in `bun.lock`, and starts the development server. You don't need to configure your shell or install Bun separately.
-
-Open [Nehira](http://127.0.0.1:5173/). You need an internet connection to fetch new texts from Sefaria and generate new content.
+Either command installs the pinned version of Bun and the dependencies in `bun.lock`, then starts [Nehira on 127.0.0.1:5173](http://127.0.0.1:5173/). Nehira needs an internet connection to fetch missing texts from Sefaria or generate new content.
 
 ## Configuration
 
-Copy `.env.example` to `.env` in the repository root and set `OPENAI_API_KEY`. Keep the key on the server and out of chat and browser code. Bun loads `.env` automatically. Restart the server after changing it.
+If you don’t have a `.env` file, copy [`.env.example`](.env.example) to `.env` in the repository root. Set `OPENAI_API_KEY` there and restart the server. Bun loads `.env` automatically. Keep the key server-side and out of version control.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -29,13 +53,11 @@ Copy `.env.example` to `.env` in the repository root and set `OPENAI_API_KEY`. K
 
 The server uses `reasoning.effort = medium` for all three operations. If you change models, choose one that supports this setting and [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
 
-Without an API key, you can open saved lessons if the required source texts are available. If a page is only partially mapped, Nehira lists the discussions already mapped. You can retry a failed mapping request.
-
 ## Railway
 
 The Dockerfile starts `server/railway.ts`. It accepts requests for the Railway public domain on `PORT` (8080 by default) and forwards them to the loopback server. The health check is `/healthz`.
 
-Use one replica and a persistent volume mounted at `/data`. The Railway entry point requires an existing `nehira.sqlite` at the volume root and refuses to start if the file is missing or empty. For a first import, use SQLite's `.backup` command to take a consistent snapshot. Keep the database and `.env` out of the build. Subsequent deploys reuse the volume, and local changes do not sync to Railway.
+Use one replica and a persistent volume mounted at `/data`. Production requires an existing `nehira.sqlite` at the volume root and refuses to start if the file is missing or empty. For a first import, use SQLite's `.backup` command to take a consistent snapshot. Keep the database and `.env` out of the build. Subsequent deploys reuse the volume, and local changes do not sync to Railway.
 
 Railway builds and deploys [Nehira](https://nehira.up.railway.app/) on every push to `main` in `orgoldfus/nehira`. Check the commit and deployment status in the production service's **Deployments** tab. The volume is attached to one deployment at a time, so expect a brief interruption.
 
@@ -78,11 +100,11 @@ To investigate a failure, look for a `warn` or `error` event with the same reque
 
 ## Storage and caching
 
-The server automatically creates an empty SQLite database on first use. Everyone using the same server shares its saved content. Bookmarks stay in each browser.
+The local server creates the SQLite database on first use. Everyone using the same server shares its saved content. Bookmarks stay in each browser.
 
 A **page** is one side of a folio (an *amud*). A **sugya** is a discussion that can span several pages. Each sugya has one lesson, regardless of which page you open it from.
 
-- **Pages.** The server reads the source text and mapping from SQLite, fetches only missing texts from Sefaria, and maps only uncovered segments.
+- **Pages.** The server reads the source text and mapping from SQLite, fetches only missing texts from Sefaria, and maps only uncovered segments. If mapping fails, you can retry from the page.
 - **Lessons.** The server loads the saved summary, extended explanation, and diagram. For a new lesson, it makes two model calls in parallel and saves the results together. Expanding the explanation requires no additional request.
 - **Commentary.** The server also caches commentary pages. When you open a lesson saved before commentary support was added, the server refreshes the summary and explanation if an API key and relevant commentary are available. It keeps the original diagram. If the refresh fails, the saved explanation remains available.
 - **Concurrent requests.** Requests for the same content within one server process share the work in progress. If loading fails or the model response fails validation, a later request can retry.
@@ -112,7 +134,7 @@ For the introduction, the server separately gathers up to 5,000 characters of pr
 
 - Page boundaries for 37 tractates come from Sefaria’s [Shape API](https://www.sefaria.org/api/shape/Talmud). The server fetches Hebrew text through [Texts v3](https://developers.sefaria.org/reference/get-v3-texts) and displays the edition and license details Sefaria provides.
 - The page lists only sugyot with at least one segment on the selected page. The server checks segment coverage, continuity, and citation ranges. These checks cannot verify the accuracy of an explanation. Consult the original text when studying.
-- The local server listens on `127.0.0.1`. See [Railway](#railway) for the public deployment.
+- The Nehira logo pairs the [Hebrew wordmark](public/nehira.svg) with an [open book](public/book.svg).
 - See [Artwork and generation prompt](ARTWORK.md) for details about the illustration.
 
 ### Berakhot 2a prototype
