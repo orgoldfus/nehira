@@ -1,46 +1,31 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { ArrowUpLeft, X } from 'lucide-react'
+import { StudyLink } from '../StudyMode.tsx'
 import { Diagram } from '../Diagram.tsx'
-import { atStep, loadGuide, type Guide, type Position } from './guide.ts'
+import { atStep, type Guide, type Position } from './guide.ts'
 
 export function GuidePicker({
   position,
-  initialStep,
+  guide,
+  failed,
+  retry,
   choose,
   close,
 }: {
   position: Position
-  initialStep?: number
+  guide?: Guide
+  failed: boolean
+  retry: () => void
   choose: (position: Position) => void
   close: () => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const [guide, setGuide] = useState<Guide | undefined>(position.guide)
-  const [failed, fail] = useState(false)
   const segment = position.index + 1
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
     return () => dialog.close()
   }, [])
-  useEffect(() => {
-    if (guide || failed) return
-    const request = new AbortController()
-    loadGuide(segment, request.signal)
-      .then((result) => {
-        if (request.signal.aborted) return
-        if (
-          initialStep !== undefined &&
-          result.steps[initialStep]?.segment === segment
-        ) {
-          choose(atStep(result, initialStep))
-        } else setGuide(result)
-      })
-      .catch(() => {
-        if (!request.signal.aborted) fail(true)
-      })
-    return () => request.abort()
-  }, [guide, segment, failed, initialStep, choose])
   useEffect(() => {
     if (guide) {
       const node = ref.current?.querySelector<HTMLButtonElement>(
@@ -84,7 +69,7 @@ export function GuidePicker({
             {failed ? (
               <>
                 התרשים לא זמין כרגע.
-                <button onClick={() => fail(false)}>נסו שוב</button>
+                <button onClick={retry}>נסו שוב</button>
               </>
             ) : (
               'טוען את התרשים…'
@@ -108,12 +93,12 @@ export function GuidePicker({
                 )
               }
             />
-            <a href={guide.href}>
+            <StudyLink href={guide.href}>
               {guide.continues
                 ? 'לסוגיה המלאה ולהמשך בעמוד ב׳'
                 : 'לסיכום ולהסבר המורחב'}{' '}
               <ArrowUpLeft />
-            </a>
+            </StudyLink>
           </div>
         )}
       </div>

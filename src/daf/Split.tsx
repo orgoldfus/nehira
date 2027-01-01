@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
-import { total } from './guide.ts'
+import { useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
+import { Reader, type ReaderProps } from './reader.tsx'
 
 const wide =
   typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)')
@@ -18,48 +19,24 @@ export function useWide() {
   )
 }
 
-// Keep the external page renderer and its global styles in the reader's
-// document. Only local passage numbers cross the frame boundary.
-export function listenForPassage(
-  peer: Window,
-  follow: (segment: number) => void,
-  ready?: () => void,
-) {
-  function read(event: MessageEvent) {
-    if (event.origin !== location.origin || event.source !== peer) return
-    if (event.data === 'daf-ready') return ready?.()
-    const segment = event.data?.dafSegment
-    if (Number.isInteger(segment) && segment >= 1 && segment <= total)
-      follow(segment)
-  }
-  window.addEventListener('message', read)
-  return () => window.removeEventListener('message', read)
-}
-
-export function DafPane({
-  segment,
-  follow,
-}: {
-  segment: number
-  follow: (segment: number) => void
-}) {
-  const frame = useRef<HTMLIFrameElement>(null)
-  function sync() {
-    frame.current?.contentWindow?.postMessage(
-      { dafSegment: segment },
-      location.origin,
-    )
-  }
-  useLayoutEffect(sync, [segment])
-  useLayoutEffect(
-    () => listenForPassage(frame.current!.contentWindow!, follow, sync),
-    [follow, segment],
-  )
+// The renderer owns its document and styles. A portal lets both views use
+// the same React state without reloading the frame when the mode changes.
+export function DafPane(props: ReaderProps & { visible: boolean }) {
+  const [root, setRoot] = useState<HTMLElement | null>(null)
   return (
-    <iframe
-      ref={frame}
-      title="דף גמרא – ברכות ב ע״א"
-      src="/daf/index.html?pane"
-    />
+    <>
+      <iframe
+        className={props.pane ? 'split-daf' : 'mobile-daf'}
+        inert={!props.visible}
+        title="דף גמרא – ברכות ב ע״א"
+        src="/daf/frame.html"
+        onLoad={(event) =>
+          setRoot(
+            event.currentTarget.contentDocument?.getElementById('root') ?? null,
+          )
+        }
+      />
+      {root && createPortal(<Reader {...props} />, root)}
+    </>
   )
 }

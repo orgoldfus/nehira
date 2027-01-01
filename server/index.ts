@@ -1,4 +1,5 @@
 import index from '../index.html'
+import frame from '../src/daf/frame.html'
 import reader from '../src/daf/index.html'
 import { pages } from '../src/study.ts'
 import { openDatabase } from './database.ts'
@@ -48,7 +49,10 @@ export function serve(
           if (!pages(ref.split('.')[0]).includes(ref)) return notFound()
           summarize({ ref })
           try {
-            const page = await library.readPage(ref)
+            const page = await library.readPage(
+              ref,
+              new URL(req.url).searchParams.has('saved'),
+            )
             summarize({
               topics: page.topics.length,
               incomplete: page.incomplete,
@@ -76,7 +80,11 @@ export function serve(
             return notFound()
           summarize({ ref, start: Number(start) })
           try {
-            const lesson = await library.readLesson(ref, Number(start))
+            const lesson = await library.readLesson(
+              ref,
+              Number(start),
+              new URL(req.url).searchParams.has('saved'),
+            )
             return lesson ? Response.json(lesson) : notFound()
           } catch (error) {
             summarize(errorFields(error))
@@ -92,6 +100,7 @@ export function serve(
       '/api/*': (req, server) => api(req, server, async () => notFound()),
       '/': home,
       '/index.html': home,
+      '/daf/frame.html': dev ? frame : Bun.file(root + '/dist/daf/frame.html'),
       '/daf/index.html': dev ? reader : Bun.file(root + '/dist/daf/index.html'),
       '/*': { dir: root + (dev ? '/public' : '/dist') },
     },

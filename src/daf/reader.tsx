@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createRoot } from 'react-dom/client'
 import {
   ChevronLeft,
   ChevronUp,
@@ -11,69 +10,61 @@ import {
   Minus,
   Plus,
 } from 'lucide-react'
-import '@fontsource-variable/frank-ruhl-libre'
-import '@fontsource-variable/heebo'
-import './reader.css'
 import { refit, highlight, loadDaf } from './torah.ts'
 import { camera, type Point, type View } from './view.ts'
 import { GuidePicker } from './GuidePicker.tsx'
-import { listenForPassage, useWide } from './Split.tsx'
-import { StudyMode } from '../StudyMode.tsx'
+import { StudyMode, StudyLink } from '../StudyMode.tsx'
 import {
   atSegment,
   atStep,
   total,
   regularLink,
-  splitLink,
+  type Guide,
   type Position,
 } from './guide.ts'
 
-const params = new URLSearchParams(location.search)
-const segment = Number(params.get('segment'))
-const start =
-  Number.isInteger(segment) && segment >= 1 && segment <= total
-    ? segment - 1
-    : 0
-const pane = params.has('pane') && window.parent !== window
-const requested = pane ? -1 : Number(params.get('step')) - 1
 const initial: View = { x: 0, y: 0, scale: 1 }
 
-function Reader() {
-  const wide = useWide() && !pane
+export type ReaderProps = {
+  pane: boolean
+  picker: boolean
+  showPicker: (open: boolean) => void
+  selection: Position
+  select: (next: Position) => void
+  available?: Guide
+  failed: boolean
+  retry: () => void
+}
+
+export function Reader({
+  pane,
+  picker,
+  showPicker,
+  selection,
+  select,
+  available,
+  failed,
+  retry,
+}: ReaderProps) {
+  const credit = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [selection, select] = useState<Position>({ index: start })
-  const [picker, showPicker] = useState<'diagram' | 'link' | null>(
-    requested >= 0 ? 'link' : null,
-  )
   const [expanded, expand] = useState(false)
   const { index, guide, step } = selection
   const current = guide && guide.steps[step].step
   const count = guide?.steps.length ?? total
   const number = step ?? index
-  const choose = useCallback((next: Position) => {
+  function choose(next: Position) {
     select(next)
-    showPicker(null)
+    showPicker(false)
     expand(false)
-  }, [])
-  function follow(index: number) {
-    if (pane)
-      window.parent.postMessage({ dafSegment: index + 1 }, location.origin)
-    else select((previous) => atSegment(previous, index))
   }
-  useEffect(() => {
-    if (!pane) return
-    const stop = listenForPassage(window.parent, (segment) =>
-      select({ index: segment - 1 }),
-    )
-    window.parent.postMessage('daf-ready', location.origin)
-    return stop
-  }, [])
+  const onPassage = useRef<(i: number) => void>(() => {})
+  onPassage.current = (i) => select(atSegment(selection, i))
   function advance(delta: number) {
     const n = number + delta
-    if (guide) select(atStep(guide, n))
-    else follow(n)
+    select(guide ? atStep(guide, n) : { index: n })
   }
   const [view, setView] = useState(initial)
   const [moving, setMoving] = useState(false)
@@ -87,7 +78,6 @@ function Reader() {
   const full = view.scale <= controls.full.scale + 0.001
 
   useEffect(() => {
-    if (wide) return
     const observer = new ResizeObserver(([entry]) => {
       setSize({
         width: entry.contentRect.width,
@@ -96,8 +86,8 @@ function Reader() {
     })
     observer.observe(stage.current!)
     const page = paper.current!
-    loadDaf(page, (i) => {
-      if (i >= 0 && i < total && !dragged.current) follow(i)
+    loadDaf(page, credit.current!, (i) => {
+      if (i >= 0 && i < total && !dragged.current) onPassage.current(i)
     }).then(
       () => {
         setPageSize({ width: page.offsetWidth, height: page.offsetHeight })
@@ -106,7 +96,7 @@ function Reader() {
       () => setStatus('error'),
     )
     return () => observer.disconnect()
-  }, [wide])
+  }, [])
 
   const focus = useCallback(() => {
     try {
@@ -116,11 +106,12 @@ function Reader() {
     }
   }, [controls, index])
   useEffect(() => {
-    if (!wide && ready && size.width) focus()
-  }, [ready, focus, size.width, wide])
+    if (ready && size.width) focus()
+  }, [ready, focus, size.width])
 
   useEffect(() => {
-    if (!ready || wide) return
+    if (!ready) return
+    const fonts = paper.current!.ownerDocument.fonts
     function refitPage(event: FontFaceSetLoadEvent) {
       if (
         !event.fontfaces.some(
@@ -133,29 +124,9 @@ function Reader() {
       refit(paper.current)
       focus()
     }
-    document.fonts.addEventListener('loadingdone', refitPage)
-    return () => document.fonts.removeEventListener('loadingdone', refitPage)
-  }, [ready, focus, wide])
-
-  // A reload or a shared link should return to this step. Traversing the
-  // diagram should not add a browser history entry for every tap.
-  useEffect(() => {
-    if (pane) return
-    if (wide) {
-      const ordinal = picker === 'link' ? requested : step
-      location.replace(
-        splitLink(index + 1, ordinal === undefined ? undefined : ordinal + 1),
-      )
-      return
-    }
-    if (picker === 'link') return
-    const url = new URL(location.href)
-    if (index || guide) url.searchParams.set('segment', String(index + 1))
-    else url.searchParams.delete('segment')
-    if (guide) url.searchParams.set('step', String(step + 1))
-    else url.searchParams.delete('step')
-    if (url.href !== location.href) history.replaceState(history.state, '', url)
-  }, [index, guide, step, picker, wide])
+    fonts.addEventListener('loadingdone', refitPage)
+    return () => fonts.removeEventListener('loadingdone', refitPage)
+  }, [ready, focus])
 
   function toggle() {
     if (full) focus()
@@ -200,7 +171,6 @@ function Reader() {
     fingers.delete(event.pointerId)
     if (!fingers.size) setMoving(false)
   }
-  if (wide) return null
   return (
     <main className={pane ? 'pane' : undefined}>
       <header>
@@ -285,7 +255,7 @@ function Reader() {
             <button
               aria-haspopup="dialog"
               className="diagram-link"
-              onClick={() => showPicker('diagram')}
+              onClick={() => showPicker(true)}
             >
               <Network />
               תרשים הסוגיה
@@ -332,10 +302,10 @@ function Reader() {
             {current ? 'שלב' : 'קטע'} {number + 1} מתוך {count}
           </strong>
           {guide?.continues && number === count - 1 ? (
-            <a href={guide.href}>
+            <StudyLink href={guide.href}>
               לסוגיה המלאה
               <ChevronLeft />
-            </a>
+            </StudyLink>
           ) : (
             <button
               disabled={!ready || number === count - 1}
@@ -346,19 +316,18 @@ function Reader() {
             </button>
           )}
         </nav>
-        {!pane && !current && (
-          <small>לחצו על קטע בגמרא ובחרו שלב בתרשים הסוגיה</small>
-        )}
+        <div ref={credit} className="credit" dir="ltr" />
       </footer>
-      {picker && (
+      {picker && !pane && (
         <GuidePicker
           position={selection}
-          initialStep={picker === 'link' ? requested : undefined}
+          guide={available}
+          failed={failed}
+          retry={retry}
           choose={choose}
-          close={() => showPicker(null)}
+          close={() => showPicker(false)}
         />
       )}
     </main>
   )
 }
-createRoot(document.getElementById('root')!).render(<Reader />)

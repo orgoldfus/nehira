@@ -6,6 +6,9 @@ import { Diagram } from '../src/Diagram.tsx'
 import {
   atSegment,
   atStep,
+  readerRoute,
+  readerOrdinal,
+  dafLink,
   pageGuide,
   readerLink,
   regularLink,
@@ -105,7 +108,7 @@ test('switching from guided reading preserves the exact diagram node', () => {
   const html = renderToStaticMarkup(<StudyMode active="daf" href={lessonUrl} />)
   expect(html).toContain('aria-current="page"')
   expect(html).toContain('href="' + lessonUrl + '"')
-  expect(html).toContain('לימוד רגיל')
+  expect(html).toContain('תרשים')
 })
 
 test('the split view follows the selected step or finds a local step for a passage', () => {
@@ -122,4 +125,25 @@ test('the split view follows the selected step or finds a local step for a passa
     segment: 12,
     step: undefined,
   })
+})
+
+test('the reader restores free and guided positions from shared URLs', () => {
+  const read = (link: string) =>
+    readerRoute(new URL(link, 'https://example.org').search)
+  expect(read(dafLink(14))).toEqual({
+    ref: 'Berakhot.2a',
+    start: 14,
+    resume: undefined,
+    pick: '',
+  })
+  expect(read(readerLink(lesson, parallel)!)).toEqual({
+    ref: 'Berakhot.2a',
+    start: 13,
+    resume: 2,
+    pick: '',
+  })
+  expect(readerRoute('?segment=15&step=-2')).toEqual(readerRoute(''))
+  expect(readerOrdinal(guide.steps, 2, 13)).toBe(2)
+  expect(readerOrdinal(guide.steps, 2, 14)).toBeUndefined()
+  expect(readerOrdinal(guide.steps, 99)).toBeUndefined()
 })

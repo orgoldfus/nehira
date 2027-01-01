@@ -38,11 +38,17 @@ import {
 } from './study.ts'
 import { BookPicker, ProjectCredit } from './Picker.tsx'
 import { Diagram } from './Diagram.tsx'
-import { StudyMode } from './StudyMode.tsx'
+import { StudyMode, StudyLink, StudyNavigation } from './StudyMode.tsx'
 import { DafPane, useWide } from './daf/Split.tsx'
 import {
   amud,
-  pageGuide,
+  atStep,
+  dafLink,
+  lessonGuide,
+  readerRoute,
+  readerOrdinal,
+  type Guide,
+  type Position,
   readerLink,
   splitLink,
   splitPosition,
@@ -54,32 +60,43 @@ function go(ref: string, start = 0) {
   location.hash = ref + '/' + start
 }
 
-function useLoad<T>(path: string) {
-  const [result, set] = useState<{ path: string; data?: T; error?: string }>({
+function useLoad<T>(path: string, savedOnly = false) {
+  const [result, set] = useState<{
+    path: string
+    data?: T
+    error?: string
+    partial?: boolean
+  }>({
     path: '',
   })
   const [retry, count] = useState(0)
+  // A background miss or partial mapping must not prevent an explicit
+  // request from loading the full discussion.
+  const current = result.path === path && (savedOnly || !result.partial)
+  const loaded = current && !!result.data
   useEffect(() => {
-    if (!path) return
+    if (!path || loaded) return
     const abort = new AbortController()
-    fetch(path, { signal: abort.signal })
+    fetch(path + (savedOnly ? '?saved' : ''), { signal: abort.signal })
       .then(async (res) => {
         const data = await res.json()
         if (!res.ok) throw Error(data.error || 'אירעה שגיאה בטעינה')
-        if (!abort.signal.aborted) set({ path, data })
+        if (!abort.signal.aborted)
+          set({ path, data, partial: savedOnly && data.incomplete })
       })
       .catch((err) => {
         if (!abort.signal.aborted)
           set({
             path,
+            partial: savedOnly,
             error:
               err instanceof SyntaxError ? 'אירעה שגיאה בטעינה' : err.message,
           })
       })
     return () => abort.abort()
-  }, [path, retry])
+  }, [path, retry, savedOnly, loaded])
   return {
-    ...(result.path === path ? result : {}),
+    ...(current ? result : {}),
     reload: () => {
       set({ path: '' })
       count((n) => n + 1)
@@ -233,7 +250,7 @@ function SaveTopic({
 }
 
 type StudyPosition = ReturnType<typeof splitPosition> & {
-  steps: ReturnType<typeof pageGuide>['steps']
+  steps: Guide['steps']
   follow: (segment: number, ordinal?: number) => void
 }
 
@@ -468,9 +485,9 @@ function LessonPage({
           <p>{selected.detail}</p>
           <blockquote>{source.text}</blockquote>
           {daf && !split && (
-            <a className="show-daf" href={daf}>
+            <StudyLink className="show-daf" href={daf}>
               <BookOpen /> הצגה בצורת הדף
-            </a>
+            </StudyLink>
           )}
           <a
             target="_blank"
@@ -611,28 +628,39 @@ export function TopicList({
   )
 }
 
+function studyLocation() {
+  const daf = location.pathname === '/daf/index.html'
+  return { ...(daf ? readerRoute(location.search) : route(location.hash)), daf }
+}
+
 function App() {
-  const [at, setAt] = useState(() => route(location.hash))
+  const [at, setAt] = useState(studyLocation)
   const split = useWide() && at.ref === amud
+  const reading = at.daf && !split
+  const [picker, showPicker] = useState(false)
+  const savedOnly = reading && !at.resume && !picker
   const [modal, open] = useState<'help' | 'saved' | null>(null)
   const [saved, update] = useState<Saved[]>(getSaved)
   const {
     data: page,
     error,
     reload,
-  } = useLoad<Page>(at.ref ? '/api/page/' + at.ref : '')
+  } = useLoad<Page>(at.ref ? '/api/page/' + at.ref : '', savedOnly)
   // Older bookmarks may point to a segment inside the current topic.
   const topic = page && topicAt(page.topics, at.start)
   const result = useLoad<GuideLesson>(
     topic ? '/api/lesson/' + at.ref + '/' + topic.start : '',
+    savedOnly,
   )
-  const steps =
-    at.ref === amud && result.data ? pageGuide(result.data).steps : []
-  const position = splitPosition(
-    steps,
-    at.start || at.resume || 1,
-    at.start ? at.resume : undefined,
-  )
+  const guide =
+    at.ref === amud && topic && result.data
+      ? lessonGuide(topic, result.data)
+      : undefined
+  const steps = guide?.steps ?? []
+  const ordinal = at.start
+    ? readerOrdinal(steps, at.resume, reading ? at.start : undefined)
+    : undefined
+  const position = splitPosition(steps, at.start || at.resume || 1, ordinal)
   function follow(segment: number, ordinal?: number) {
     if (!at.start) {
       go(amud, segment)
@@ -640,8 +668,38 @@ function App() {
     }
     if (segment === position.segment && !ordinal) return
     history.replaceState(history.state, '', splitLink(segment, ordinal))
-    setAt(route(location.hash))
+    setAt(studyLocation())
   }
+  // Both modes share the current lesson, including the ordinal for parallel steps.
+  const selection: Position =
+    !split && guide && ordinal
+      ? atStep(guide, ordinal - 1)
+      : { index: position.segment - 1 }
+  function navigate(href: string) {
+    history.pushState(null, '', href)
+    setAt(studyLocation())
+    open(null)
+    showPicker(false)
+  }
+  function select(next: Position) {
+    if (split) return follow(next.index + 1)
+    history.replaceState(
+      history.state,
+      '',
+      dafLink(
+        next.index + 1,
+        next.step === undefined ? undefined : next.step + 1,
+      ),
+    )
+    setAt(studyLocation())
+  }
+  useLayoutEffect(() => {
+    if (split && at.daf) {
+      showPicker(false)
+      history.replaceState(history.state, '', splitLink(at.start, at.resume))
+      setAt(studyLocation())
+    }
+  }, [split, at])
   useEffect(() => {
     document.title =
       (topic ? topic.title + ' · ' : '') +
@@ -657,11 +715,16 @@ function App() {
   }, [at.ref, at.pick])
   useEffect(() => {
     const read = () => {
-      setAt(route(location.hash))
+      setAt(studyLocation())
       open(null)
+      showPicker(false)
     }
     window.addEventListener('hashchange', read)
-    return () => window.removeEventListener('hashchange', read)
+    window.addEventListener('popstate', read)
+    return () => {
+      window.removeEventListener('hashchange', read)
+      window.removeEventListener('popstate', read)
+    }
   }, [])
   function persist(next: Saved[]) {
     update(next)
@@ -672,10 +735,27 @@ function App() {
     }
   }
   return (
-    <>
+    <StudyNavigation.Provider value={navigate}>
       <Header open={open} />
-      {split && <DafPane segment={position.segment} follow={follow} />}
-      {!at.ref ? (
+      {at.ref === amud && (
+        <DafPane
+          pane={split}
+          visible={reading || split}
+          picker={picker}
+          showPicker={showPicker}
+          selection={selection}
+          select={select}
+          available={guide}
+          failed={
+            !!error ||
+            !!result.error ||
+            (!!page && !topic) ||
+            (!!result.data && !guide)
+          }
+          retry={topic ? result.reload : reload}
+        />
+      )}
+      {reading ? null : !at.ref ? (
         <BookPicker key={at.pick} initialRef={at.pick} />
       ) : page && topic ? (
         <LessonPage
@@ -753,7 +833,7 @@ function App() {
           )}
         </Dialog>
       )}
-    </>
+    </StudyNavigation.Provider>
   )
 }
 if (typeof document !== 'undefined')

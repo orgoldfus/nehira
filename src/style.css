@@ -936,16 +936,16 @@ dialog a.show-daf {
 }
 
 /* On a wide screen the reader and the lesson each own their scrolling. */
-#root:has(> iframe) {
+#root:has(> .split-daf) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: auto minmax(0, 1fr);
   height: 100dvh;
 }
-#root:has(> iframe) header {
+#root:has(> .split-daf) header {
   grid-column: 1 / -1;
 }
-#root:has(> iframe) .top {
+#root:has(> .split-daf) .top {
   height: 58px;
   width: calc(100% - 48px);
 }
@@ -955,48 +955,48 @@ dialog a.show-daf {
   border: none;
   border-inline-end: 1px solid var(--line);
 }
-iframe + :is(.topic-list, .loading, .status) {
+.split-daf + :is(.topic-list, .loading, .status) {
   overflow: auto;
 }
-iframe + .lesson-page {
+.split-daf + .lesson-page {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   padding-bottom: 0;
 }
-iframe + .lesson-page .lesson-content {
+.split-daf + .lesson-page .lesson-content {
   overflow: auto;
   overscroll-behavior: contain;
 }
-iframe + .lesson-page .lesson-text {
+.split-daf + .lesson-page .lesson-text {
   margin-block: 16px 6px;
 }
-iframe + .lesson-page .lesson-text h1 {
+.split-daf + .lesson-page .lesson-text h1 {
   font-size: 26px;
   margin: 0;
 }
-iframe + .lesson-page .lesson-text .trail {
+.split-daf + .lesson-page .lesson-text .trail {
   display: none;
 }
-iframe + .lesson-page .lesson-actions {
+.split-daf + .lesson-page .lesson-actions {
   min-height: 61px;
   width: 100%;
   padding-inline: 4%;
 }
-iframe + .lesson-page .diagram {
+.split-daf + .lesson-page .diagram {
   padding: 8px 12px 16px;
 }
-iframe + .lesson-page .slot {
+.split-daf + .lesson-page .slot {
   padding-inline: 6px;
 }
-iframe + .lesson-page .node {
+.split-daf + .lesson-page .node {
   scroll-margin-block: 20px;
   min-height: 74px;
   padding: 10px 8px;
 }
-iframe + .lesson-page .connector {
+.split-daf + .lesson-page .connector {
   height: 32px;
 }
-iframe + .lesson-page .connector:has(.fork) {
+.split-daf + .lesson-page .connector:has(.fork) {
   height: 40px;
 }
 .lesson-more > summary,
@@ -1065,4 +1065,18 @@ iframe + .lesson-page .connector:has(.fork) {
 }
 .step-explanation a {
   color: #265983;
+}
+
+#root > .mobile-daf {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  border: 0;
+  background: var(--paper);
+}
+.mobile-daf[inert] {
+  visibility: hidden;
+}
+#root:has(> .mobile-daf:not([inert])) > :not(iframe) {
+  display: none;
 }

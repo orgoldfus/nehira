@@ -46,7 +46,7 @@ test('Railway accepts the public host and preserves API origin checks', async ()
   })
   expect(response.status).toBe(404)
   expect(response.headers.get('x-request-id')).toBeTruthy()
-  expect(readLesson).toHaveBeenCalledWith('Berakhot.2a', 1)
+  expect(readLesson).toHaveBeenCalledWith('Berakhot.2a', 1, false)
 })
 
 test('the mobile prototype opens first while normal study and checks stay available', async () => {
