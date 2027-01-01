@@ -1,3 +1,4 @@
+import { locationOf } from '../study.ts'
 import { segmentIndex } from './view.ts'
 
 type Selection = { passage: { ref: string }; comment: unknown } | null
@@ -21,29 +22,42 @@ function renderer(element: HTMLElement) {
   return element.ownerDocument.defaultView as unknown as Renderer
 }
 
+export function layoutAddress(ref: string) {
+  const [book, amud] = ref.split('.')
+  const slug = book.toLowerCase()
+  return { slug, amud, pageId: slug + '/' + amud }
+}
+
 export async function loadDaf(
   container: HTMLElement,
+  ref: string,
   select: (index: number) => void,
+  signal: AbortSignal,
 ) {
-  const response = await fetch('https://torahlm.org/json/daf/berakhot/2a', {
-    signal: AbortSignal.timeout(15000),
+  const { slug, amud, pageId } = layoutAddress(ref)
+  const chapters = fetch('https://daf.torahapp.org/data/chapters.json', {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
+  })
+    .then((response) => (response.ok ? response.json() : null))
+    .catch(() => null)
+  const response = await fetch('https://torahlm.org/json/daf/' + pageId, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
   })
   if (!response.ok) throw Error()
   const { data } = await response.json()
-  if (data?.pageId !== 'berakhot/2a') throw Error()
+  if (data?.pageId !== pageId) throw Error()
+  const chapter = (await chapters)?.[slug]
+  signal.throwIfAborted()
   await renderer(container).mountDaf(container, data, {
     select: true,
     chapters: {
-      berakhot: {
-        heTitle: 'ברכות',
-        chapters: [
-          { firstAmud: '2a', lastAmud: '13a', number: 1, name: 'מאימתי' },
-        ],
-      },
+      [slug]: chapter ?? { heTitle: locationOf(ref).name, chapters: [] },
     },
     onSelect(selection) {
-      if (selection && !selection.comment)
-        select(segmentIndex(selection.passage.ref))
+      if (selection && !selection.comment) {
+        const index = segmentIndex(selection.passage.ref, amud)
+        if (index >= 0) select(index)
+      }
       return false
     },
   })
@@ -55,13 +69,28 @@ export async function loadDaf(
     link.target = '_blank'
     link.rel = 'noreferrer'
   })
+  // A free reader can start before Sefaria's page request finishes.
+  // Each fitted line lists (book, ref) pairs, including catchwords.
+  let count = 0
+  container
+    .querySelectorAll<HTMLElement>('.daf-frame p[data-refs]')
+    .forEach((line) => {
+      const refs = line.dataset.refs!.split(' ')
+      for (let i = 0; i < refs.length; i += 2) {
+        if (refs[i] === slug)
+          count = Math.max(count, segmentIndex(refs[i + 1], amud) + 1)
+      }
+    })
+  if (!count) throw Error()
+  return count
 }
 
 // Read the renderer's actual highlights so a segment boundary in the middle
 // of a line follows the fitted words, even with a fallback font.
-export function highlight(container: HTMLElement, index: number) {
+export function highlight(container: HTMLElement, ref: string, index: number) {
+  const { slug, amud } = layoutAddress(ref)
   const [count] = renderer(container).markDaf(container, [
-    { book: 'Berakhot', ref: '2a:' + (index + 1), color: '#ffdf76a6' },
+    { book: slug, ref: amud + ':' + (index + 1), color: '#ffdf76a6' },
   ])
   const marks = container.querySelector<SVGGraphicsElement>('svg.own-marks')
   if (!count || !marks) throw Error()

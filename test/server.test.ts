@@ -96,7 +96,7 @@ test('development serves the bundled app and public artwork only', async () => {
   const { get } = start()
   const reader = await get('/daf/index.html')
   expect(reader.status).toBe(200)
-  expect(await reader.text()).toContain('ברכות ב ע״א')
+  expect(await reader.text()).toContain('נהירא | דף גמרא')
   const html = await (await get('/')).text()
   expect(html).toContain('id="root"')
   const script = html.match(/<script[^>]+src="([^"]+)"/)?.[1]

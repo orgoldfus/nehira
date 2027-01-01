@@ -146,7 +146,7 @@ footer {
 }
 .progress {
   display: flex;
-  gap: 4px;
+  gap: min(4px, 0.8vw);
   margin: 12px 0;
 }
 .progress i {
@@ -393,4 +393,92 @@ header:has(.study-mode) button:first-of-type {
   background: #f1e4ca;
   color: #193955;
   border-radius: 10px;
+}
+
+h1 {
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+h1 a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  text-decoration: none;
+  color: inherit;
+}
+h1 svg {
+  flex: none;
+  width: 16px;
+}
+h1 small {
+  display: block;
+  font:
+    500 13px/1.2 'Heebo Variable',
+    sans-serif;
+  color: #785320;
+}
+header button {
+  flex: none;
+}
+header:has(.study-mode) h1 {
+  max-width: calc(100% - 234px);
+}
+@media (max-width: 520px) {
+  header:has(.study-mode) h1 {
+    font-size: 21px;
+    max-width: calc(100% - 184px);
+  }
+  .logo {
+    display: none;
+  }
+}
+@media (min-width: 651px) {
+  header:has(.study-mode) h1 {
+    max-width: 185px;
+    font-size: 22px;
+  }
+  header .study-mode {
+    width: 215px;
+  }
+}
+.text-page {
+  display: grid;
+  grid-template-columns: 1fr 40% 1fr;
+  align-items: start;
+  padding: 28px 38px 42px;
+  gap: 22px;
+  color: #211e1a;
+  text-align: justify;
+  font:
+    500 29px/1.4 'Frank Ruhl Libre Variable',
+    serif;
+}
+.text-page h2,
+.text-page > a {
+  grid-column: 1/-1;
+  text-align: center;
+  margin: 0;
+}
+.text-page aside {
+  font:
+    17px/1.12 MekorotRashi,
+    'Frank Ruhl Libre Variable',
+    serif;
+}
+.text-page a {
+  display: block;
+  text-align: center;
+  padding-top: 12px;
+  font:
+    16px 'Heebo Variable',
+    sans-serif;
+  color: #454039;
+}
+.text-page span {
+  cursor: pointer;
+}
+.text-page [aria-current='true'] {
+  background: #ffdf76a6;
 }

@@ -95,7 +95,7 @@ export function GuidePicker({
             />
             <StudyLink href={guide.href}>
               {guide.continues
-                ? 'לסוגיה המלאה ולהמשך בעמוד ב׳'
+                ? 'לסוגיה המלאה ולהמשך בעמוד הבא'
                 : 'לסיכום ולהסבר המורחב'}{' '}
               <ArrowUpLeft />
             </StudyLink>

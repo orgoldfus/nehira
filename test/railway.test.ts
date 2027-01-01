@@ -49,7 +49,7 @@ test('Railway accepts the public host and preserves API origin checks', async ()
   expect(readLesson).toHaveBeenCalledWith('Berakhot.2a', 1, false)
 })
 
-test('the mobile prototype opens first while normal study and checks stay available', async () => {
+test('the page picker and direct reader links are both available on Railway', async () => {
   const host = 'review.example'
   const local = serve(
     {
@@ -61,7 +61,7 @@ test('the mobile prototype opens first while normal study and checks stay availa
     0,
     true,
   )
-  const edge = proxy(local.url, host, 0, '127.0.0.1', true)
+  const edge = proxy(local.url, host, 0, '127.0.0.1')
   onTestFinished(() => {
     edge.stop(true)
     local.stop(true)
@@ -70,13 +70,13 @@ test('the mobile prototype opens first while normal study and checks stay availa
     headers: { host },
     redirect: 'manual',
   })
-  expect(response.status).toBe(302)
-  expect(response.headers.get('location')).toBe(
-    'https://review.example/daf/index.html',
-  )
+  expect(response.status).toBe(200)
   expect(
-    (await fetch(new URL('/index.html', edge.url), { headers: { host } }))
-      .status,
+    (
+      await fetch(new URL('/daf/index.html?ref=Shabbat.88a', edge.url), {
+        headers: { host },
+      })
+    ).status,
   ).toBe(200)
   expect(
     (

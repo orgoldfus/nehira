@@ -1,49 +1,61 @@
 import {
   citation,
+  pages,
   type PageTopic,
   type GuideLesson,
   type Step,
 } from '../study.ts'
 
-export const amud = 'Berakhot.2a'
-export const total = 14
-
-// A step number identifies a node even when several nodes cite one segment.
-// Keep row order, including parallel answers, and resolve citations before
-// limiting the reader to the prototype amud.
-export function pageGuide(lesson: GuideLesson) {
-  const steps = new Map<Step, number>()
+// Ordinals in shared links are local to the selected amud. Resolve the
+// continuous citation before filtering, including for parallel answers.
+export function pageGuide(lesson: GuideLesson, amud: string) {
+  const steps: { step: Step; segment: number }[] = []
   const rows = lesson.rows
     .map((row) =>
       row.filter((step) => {
         const { ref, segment } = citation(lesson.sources, step.source)
         if (ref !== amud) return false
-        steps.set(step, segment)
+        steps.push({ step, segment })
         return true
       }),
     )
     .filter((row) => row.length)
   return {
     rows,
-    steps: Array.from(steps, ([step, segment]) => ({ step, segment })),
+    steps,
     continues: lesson.sources.at(-1)?.ref !== amud,
   }
 }
 
-export function readerLink(lesson: GuideLesson, step: Step) {
-  const { steps } = pageGuide(lesson)
+export function stepAddress(lesson: GuideLesson, step: Step) {
+  const { ref, segment } = citation(lesson.sources, step.source)
+  const { steps } = pageGuide(lesson, ref)
   const index = steps.findIndex((item) => item.step === step)
-  if (index < 0) return
-  return dafLink(steps[index].segment, index + 1)
+  if (index < 0) throw Error('Missing diagram step')
+  return { ref, segment, ordinal: index + 1 }
 }
 
-export function lessonGuide(topic: PageTopic, lesson: GuideLesson) {
-  const guide = pageGuide(lesson)
+export function readerLink(lesson: GuideLesson, step: Step) {
+  const { ref, segment, ordinal } = stepAddress(lesson, step)
+  return dafLink(ref, segment, ordinal)
+}
+
+export function lessonGuide(
+  amud: string,
+  topic: PageTopic,
+  lesson: GuideLesson,
+) {
+  const guide = pageGuide(lesson, amud)
   if (!guide.steps.length) return
+  const all = lesson.rows.flat()
+  const preceding = all[all.indexOf(guide.steps[0].step) - 1]
+  const following = all[all.indexOf(guide.steps.at(-1)!.step) + 1]
   return {
     ...guide,
     title: topic.title,
-    href: '/index.html#' + amud + '/' + topic.start,
+    href: splitLink(amud, topic.start),
+    previous: preceding ? readerLink(lesson, preceding) : undefined,
+    next: following ? readerLink(lesson, following) : undefined,
   }
 }
 
@@ -66,36 +78,36 @@ export function atSegment(position: Position, index: number): Position {
   return { index }
 }
 
-// Free reading opens the lesson containing the passage. Guided reading
-// also preserves which of several steps citing that passage was selected.
-export function regularLink(position: Position) {
+export function regularLink(amud: string, position: Position) {
   if (position.guide)
     return position.guide.href + '/step/' + (position.step + 1)
-  return splitLink(position.index + 1)
+  return splitLink(amud, position.index + 1)
 }
 
-// A link from the printed page can point inside a topic. Lesson links
-// identify the topic by its start and the precise node by its ordinal.
-export function splitLink(segment: number, ordinal?: number) {
+export function splitLink(amud: string, segment: number, ordinal?: number) {
   return (
     '/index.html#' + amud + '/' + segment + (ordinal ? '/step/' + ordinal : '')
   )
 }
 
 export function splitPosition(
-  steps: ReturnType<typeof pageGuide>['steps'],
+  steps: Guide['steps'],
   segment: number,
+  total: number | undefined,
   ordinal?: number,
 ) {
-  if (!Number.isInteger(segment) || segment < 1 || segment > total) segment = 1
+  if (
+    !Number.isSafeInteger(segment) ||
+    segment < 1 ||
+    (total !== undefined && segment > total)
+  )
+    segment = 1
   const entry =
     (ordinal && steps[ordinal - 1]) ||
     steps.find((item) => item.segment === segment)
   return { segment: entry?.segment ?? segment, step: entry?.step }
 }
 
-// A saved lesson hash can contain an old or out-of-range step ordinal.
-// A printed-page URL also specifies the actual segment being highlighted.
 export function readerOrdinal(
   steps: Guide['steps'],
   ordinal?: number,
@@ -109,21 +121,22 @@ export function readerOrdinal(
 
 export function readerRoute(search: string) {
   const params = new URLSearchParams(search)
+  // The first prototype's bookmarks had no ref.
+  const ref = params.get('ref') ?? 'Berakhot.2a'
   const segment = Number(params.get('segment'))
   const ordinal = Number(params.get('step'))
+  if (!pages(ref.split('.')[0]).includes(ref)) return
   return {
-    ref: amud,
-    start:
-      Number.isInteger(segment) && segment >= 1 && segment <= total
-        ? segment
-        : 1,
+    ref,
+    start: Number.isSafeInteger(segment) && segment >= 1 ? segment : 1,
     resume: Number.isSafeInteger(ordinal) && ordinal > 0 ? ordinal : undefined,
     pick: '',
   }
 }
 
-export function dafLink(segment: number, ordinal?: number) {
-  return (
-    '/daf/index.html?segment=' + segment + (ordinal ? '&step=' + ordinal : '')
-  )
+export function dafLink(ref: string, segment?: number, ordinal?: number) {
+  const params = new URLSearchParams({ ref })
+  if (segment) params.set('segment', String(segment))
+  if (ordinal) params.set('step', String(ordinal))
+  return '/daf/index.html?' + params
 }

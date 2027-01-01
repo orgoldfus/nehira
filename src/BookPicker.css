@@ -156,3 +156,21 @@ body {
   padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
   line-height: 20px;
 }
+
+.page-form .open-daf {
+  grid-column: 1 / -1;
+  margin-top: -10px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid #bcc8d2;
+  color: var(--navy);
+  border-radius: 12px;
+  font-weight: 550;
+  text-decoration: none;
+}
+.open-daf:hover {
+  background: #e5edf3;
+}

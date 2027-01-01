@@ -1,12 +1,31 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test'
-import { loadDaf } from '../src/daf/torah.ts'
+import { pages } from '../src/study.ts'
+import { tractates } from '../src/tractates.ts'
+import { dafLink, readerRoute } from '../src/daf/guide.ts'
+import { layoutAddress, loadDaf } from '../src/daf/torah.ts'
 import { camera, segmentIndex } from '../src/daf/view.ts'
 
-test('only segments of Berakhot 2a are selectable, excluding the catchword from 2b', () => {
-  expect(segmentIndex('2a:1')).toBe(0)
-  expect(segmentIndex('2a:14')).toBe(13)
-  expect(segmentIndex('2a:0')).toBe(-1)
-  expect(segmentIndex('2b:1')).toBe(-1)
+test('all supported sides round-trip and address their own Gemara, excluding catchwords', () => {
+  const ids = new Set<string>()
+  for (const [book] of tractates) {
+    for (const ref of pages(book)) {
+      const { amud, pageId } = layoutAddress(ref)
+      const link = dafLink(ref, 25, 3)
+      expect(readerRoute(link.slice(link.indexOf('?')))).toEqual({
+        ref,
+        start: 25,
+        resume: 3,
+        pick: '',
+      })
+      expect(pageId).toBe(ref.toLowerCase().replace('.', '/'))
+      ids.add(pageId)
+      expect(segmentIndex(amud + ':25', amud)).toBe(24)
+    }
+  }
+  expect(ids.size).toBe(5349)
+  expect(segmentIndex('2a:0', '2a')).toBe(-1)
+  expect(segmentIndex('2b:1', '2a')).toBe(-1)
+  expect(segmentIndex('59b:2:1', '59b')).toBe(-1)
 })
 
 const paper = { width: 1010, height: 1630 }
@@ -45,9 +64,11 @@ test('pinch follows the midpoint and cannot drag the sheet off screen', () => {
 })
 
 test('the original footer stays on the daf and its links open outside the reader', async () => {
-  const request = spyOn(globalThis, 'fetch').mockResolvedValue(
-    Response.json({ data: { pageId: 'berakhot/2a' } }),
-  )
+  const request = spyOn(globalThis, 'fetch')
+    .mockResolvedValue(Response.json({ data: { pageId: 'bava_metzia/59b' } }))
+    .mockResolvedValueOnce(
+      Response.json({ bava_metzia: { heTitle: 'בבא מציעא', chapters: [] } }),
+    )
   onTestFinished(() => request.mockRestore())
   const links = [
     { target: '', rel: '' },
@@ -67,9 +88,41 @@ test('the original footer stays on the daf and its links open outside the reader
         },
       },
     },
+    querySelectorAll: () => [
+      {
+        dataset: {
+          refs: 'bava_metzia 59b:16 bava_metzia 60a:20 rashi_on_bava_metzia 59b:55',
+        },
+      },
+    ],
     querySelector: (selector: string) => page.get(selector),
   } as unknown as HTMLElement
-  await loadDaf(container, () => {})
+  expect(
+    await loadDaf(
+      container,
+      'Bava_Metzia.59b',
+      () => {},
+      new AbortController().signal,
+    ),
+  ).toBe(16)
+  expect(request.mock.calls[1][0]).toBe(
+    'https://torahlm.org/json/daf/bava_metzia/59b',
+  )
   expect(page.get('.daf-foot')).toBe(foot)
   for (const link of links) expect(link.target).toBe('_blank')
+})
+
+test('missing and mismatched layouts are rejected before the renderer mounts', async () => {
+  const request = spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({}))
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(Response.json({}))
+    .mockResolvedValueOnce(Response.json({ data: { pageId: 'shabbat/2b' } }))
+  onTestFinished(() => request.mockRestore())
+  const container = {} as HTMLElement
+  for (const ref of ['Niddah.2a', 'Shabbat.2a']) {
+    await expect(
+      loadDaf(container, ref, () => {}, new AbortController().signal),
+    ).rejects.toThrow()
+  }
 })

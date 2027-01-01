@@ -29,7 +29,10 @@ test('the topic list links to the lesson without a page-level Sefaria link', () 
         reload={() => {}}
       />,
     )
-  expect(view('Berakhot.2a')).toContain('href="/daf/index.html?segment=1"')
+  expect(view('Berakhot.2a')).toContain(
+    'href="/daf/index.html?ref=Berakhot.2a&amp;segment=1"',
+  )
   expect(view('Berakhot.2a')).toContain('aria-current="location"')
-  expect(view('Berakhot.2b')).not.toContain('/daf/index.html')
+  expect(view('Berakhot.2b')).toContain('/daf/index.html?ref=Berakhot.2b')
+  expect(view('Niddah.73a')).toContain('/daf/index.html?ref=Niddah.73a')
 })

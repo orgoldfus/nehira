@@ -11,7 +11,6 @@ export function proxy(
   domain: string,
   port: number,
   hostname: string,
-  openDaf = false,
 ) {
   const publicOrigin = 'https://' + domain
   const preview = new HTMLRewriter().on(
@@ -41,9 +40,6 @@ export function proxy(
         return new Response(null, { status: 403 })
       if (req.method !== 'GET' && req.method !== 'HEAD')
         return new Response(null, { status: 405 })
-      if (openDaf && pathname === '/') {
-        return Response.redirect(publicOrigin + '/daf/index.html', 302)
-      }
       const headers = new Headers()
       const site = req.headers.get('sec-fetch-site')
       if (site !== null) headers.set('sec-fetch-site', site)
@@ -87,7 +83,6 @@ if (import.meta.main) {
     domain,
     Number(Bun.env.PORT || 8080),
     '0.0.0.0',
-    review && Bun.env.RAILWAY_GIT_BRANCH === 'prototype/mobile-daf',
   )
   log('server.listening', {
     port: server.port,

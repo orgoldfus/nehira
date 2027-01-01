@@ -41,7 +41,6 @@ import { Diagram } from './Diagram.tsx'
 import { StudyMode, StudyLink, StudyNavigation } from './StudyMode.tsx'
 import { DafPane, useWide } from './daf/Split.tsx'
 import {
-  amud,
   atStep,
   dafLink,
   lessonGuide,
@@ -52,7 +51,7 @@ import {
   readerLink,
   splitLink,
   splitPosition,
-  total,
+  stepAddress,
 } from './daf/guide.ts'
 import { route } from './navigation.ts'
 
@@ -251,7 +250,7 @@ function SaveTopic({
 
 type StudyPosition = ReturnType<typeof splitPosition> & {
   steps: Guide['steps']
-  follow: (segment: number, ordinal?: number) => void
+  follow: (segment: number, ordinal?: number, ref?: string) => void
 }
 
 function LessonPage({
@@ -286,9 +285,13 @@ function LessonPage({
   const daf = selected && lesson && readerLink(lesson, selected)
   const readerStep = resume ? active : steps[0]?.step
   const switchHref = lesson && readerStep && readerLink(lesson, readerStep)
-  const current = steps.findIndex((entry) => entry.step === active)
-  function followStep(index: number) {
-    position.follow(topic.start, index + 1)
+  const allSteps = lesson?.rows.flat() ?? []
+  const current = active ? allSteps.indexOf(active) : -1
+  function followStep(step: Step) {
+    if (!lesson) return
+    const address = stepAddress(lesson, step)
+    const start = topic.parts.find((part) => part.ref === address.ref)!.start
+    position.follow(start, address.ordinal, address.ref)
   }
   useLayoutEffect(() => {
     if (split) show(null)
@@ -375,10 +378,10 @@ function LessonPage({
           <ChevronRight />
           חזרה לסוגיות
         </button>
-        {page.ref === amud && !split && (
+        {!split && (
           <StudyMode
             active="lesson"
-            href={switchHref || '/daf/index.html?segment=' + position.segment}
+            href={switchHref || dafLink(page.ref, position.segment)}
           />
         )}
         <SaveTopic
@@ -415,9 +418,9 @@ function LessonPage({
               lesson={lesson}
               current={(s) => s === active}
               show={(s) => {
-                const index = steps.findIndex((entry) => entry.step === s)
-                if (index >= 0) followStep(index)
-                if (!split || index < 0) show(s)
+                if (split || steps.some((entry) => entry.step === s))
+                  followStep(s)
+                if (!split) show(s)
               }}
             />
             <footer>
@@ -437,17 +440,17 @@ function LessonPage({
               <nav aria-label="מעבר בין שלבים">
                 <button
                   disabled={!current}
-                  onClick={() => followStep(current - 1)}
+                  onClick={() => followStep(allSteps[current - 1])}
                 >
                   <ChevronRight />
                   השלב הקודם
                 </button>
                 <span>
-                  שלב {current + 1} מתוך {steps.length}
+                  שלב {current + 1} מתוך {allSteps.length}
                 </span>
                 <button
-                  disabled={current + 1 === steps.length}
-                  onClick={() => followStep(current + 1)}
+                  disabled={current + 1 === allSteps.length}
+                  onClick={() => followStep(allSteps[current + 1])}
                 >
                   השלב הבא
                   <ChevronLeft />
@@ -464,7 +467,7 @@ function LessonPage({
                     {citation(lesson.sources, active.source).text}
                   </blockquote>
                   <a
-                    href={sourceUrl(amud + '.' + position.segment)}
+                    href={sourceUrl(page.ref + '.' + position.segment)}
                     target="_blank"
                     rel="noreferrer"
                   >
@@ -516,8 +519,7 @@ export function TopicList({
 }) {
   const wide = useWide()
   const { book, caption } = locationOf(page.ref)
-  const segment =
-    page.ref === amud && resume && resume <= total ? resume : undefined
+  const segment = resume && resume <= page.text.length ? resume : undefined
   const active = segment && topicAt(page.topics, segment)
   const refs = pages(book)
   const index = refs.indexOf(page.ref)
@@ -542,14 +544,7 @@ export function TopicList({
   }
   return (
     <main className="topic-list">
-      {page.ref === amud && !wide && (
-        <StudyMode
-          active="lesson"
-          href={
-            segment ? '/daf/index.html?segment=' + segment : '/daf/index.html'
-          }
-        />
-      )}
+      {!wide && <StudyMode active="lesson" href={dafLink(page.ref, segment)} />}
       <div className="pager">
         <button
           aria-label="לעמוד הקודם"
@@ -629,13 +624,15 @@ export function TopicList({
 }
 
 function studyLocation() {
-  const daf = location.pathname === '/daf/index.html'
-  return { ...(daf ? readerRoute(location.search) : route(location.hash)), daf }
+  const reader =
+    location.pathname === '/daf/index.html' && readerRoute(location.search)
+  if (reader) return { ...reader, daf: true }
+  return { ...route(location.hash), daf: false }
 }
 
 function App() {
   const [at, setAt] = useState(studyLocation)
-  const split = useWide() && at.ref === amud
+  const split = useWide() && !!at.ref
   const reading = at.daf && !split
   const [picker, showPicker] = useState(false)
   const savedOnly = reading && !at.resume && !picker
@@ -653,21 +650,24 @@ function App() {
     savedOnly,
   )
   const guide =
-    at.ref === amud && topic && result.data
-      ? lessonGuide(topic, result.data)
-      : undefined
+    topic && result.data ? lessonGuide(at.ref, topic, result.data) : undefined
   const steps = guide?.steps ?? []
+  const segment = at.start || at.resume || 1
   const ordinal = at.start
     ? readerOrdinal(steps, at.resume, reading ? at.start : undefined)
     : undefined
-  const position = splitPosition(steps, at.start || at.resume || 1, ordinal)
-  function follow(segment: number, ordinal?: number) {
+  const position = splitPosition(steps, segment, page?.text.length, ordinal)
+  function follow(segment: number, ordinal?: number, ref = at.ref) {
+    if (ref !== at.ref) {
+      navigate(splitLink(ref, segment, ordinal))
+      return
+    }
     if (!at.start) {
-      go(amud, segment)
+      go(at.ref, segment)
       return
     }
     if (segment === position.segment && !ordinal) return
-    history.replaceState(history.state, '', splitLink(segment, ordinal))
+    history.replaceState(history.state, '', splitLink(at.ref, segment, ordinal))
     setAt(studyLocation())
   }
   // Both modes share the current lesson, including the ordinal for parallel steps.
@@ -687,6 +687,7 @@ function App() {
       history.state,
       '',
       dafLink(
+        at.ref,
         next.index + 1,
         next.step === undefined ? undefined : next.step + 1,
       ),
@@ -696,7 +697,11 @@ function App() {
   useLayoutEffect(() => {
     if (split && at.daf) {
       showPicker(false)
-      history.replaceState(history.state, '', splitLink(at.start, at.resume))
+      history.replaceState(
+        history.state,
+        '',
+        splitLink(at.ref, at.start, at.resume),
+      )
       setAt(studyLocation())
     }
   }, [split, at])
@@ -737,8 +742,12 @@ function App() {
   return (
     <StudyNavigation.Provider value={navigate}>
       <Header open={open} />
-      {at.ref === amud && (
+      {at.ref && (
         <DafPane
+          key={at.ref}
+          pageRef={at.ref}
+          page={page}
+          pageError={!!error}
           pane={split}
           visible={reading || split}
           picker={picker}
@@ -792,7 +801,8 @@ function App() {
                 בחרו מסכת, דף ועמוד. מצאו את הסוגיה לפי הכותרת ומילות הפתיחה בדף
                 שלפניכם. לחצו עליה לסיכום ולתרשים המהלך. פתחו את ״הסבר מורחב
                 לסוגיה״ כדי להכיר את הרקע ולהבין איך התפתח הדיון. לחיצה על שלב
-                בתרשים תציג הסבר ואת לשון הגמרא.
+                בתרשים תציג הסבר ואת לשון הגמרא. במסך רחב דף הגמרא מוצג לצד
+                התרשים. בטלפון אפשר לעבור ביניהם בעזרת הבורר שבראש המסך.
               </p>
               <p>
                 סוגיה שנמשכת בין עמודים מופיעה בכל אחד מהם. ההסבר והתרשים מקיפים
