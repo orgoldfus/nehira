@@ -23,7 +23,6 @@ function renderer(element: HTMLElement) {
 
 export async function loadDaf(
   container: HTMLElement,
-  credit: HTMLElement,
   select: (index: number) => void,
 ) {
   const response = await fetch('https://torahlm.org/json/daf/berakhot/2a', {
@@ -48,17 +47,14 @@ export async function loadDaf(
       return false
     },
   })
-  const line = container.querySelector('.daf-foot .foot-en')
-  if (!container.querySelector('.daf-frame') || !line) throw Error()
-  // Keep the provider's actual credit, passage URL and corrections link
-  // visible at a constant size even when zoomed in on the text.
-  line.querySelector('.foot-about')?.remove()
-  line.querySelectorAll('a').forEach((link) => {
+  const foot = container.querySelector('.daf-foot')
+  if (!container.querySelector('.daf-frame') || !foot) throw Error()
+  // Leave the bilingual credit on the printed page. External links should
+  // open outside the frame so following them keeps the reader intact.
+  foot.querySelectorAll('a').forEach((link) => {
     link.target = '_blank'
     link.rel = 'noreferrer'
   })
-  credit.replaceChildren(line)
-  container.querySelector('.daf-foot')?.remove()
 }
 
 // Read the renderer's actual highlights so a segment boundary in the middle

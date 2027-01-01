@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test'
+import { expect, onTestFinished, spyOn, test } from 'bun:test'
+import { loadDaf } from '../src/daf/torah.ts'
 import { camera, segmentIndex } from '../src/daf/view.ts'
 
 test('only segments of Berakhot 2a are selectable, excluding the catchword from 2b', () => {
@@ -41,4 +42,34 @@ test('pinch follows the midpoint and cannot drag the sheet off screen', () => {
   expect(lens.move(moved, 0.01)).toEqual(lens.full)
   const edge = lens.move(moved, 100, { x: 0, y: 0 }, { x: 1e5, y: 1e5 })
   expect(edge).toEqual({ scale: lens.max, x: 0, y: 0 })
+})
+
+test('the original footer stays on the daf and its links open outside the reader', async () => {
+  const request = spyOn(globalThis, 'fetch').mockResolvedValue(
+    Response.json({ data: { pageId: 'berakhot/2a' } }),
+  )
+  onTestFinished(() => request.mockRestore())
+  const links = [
+    { target: '', rel: '' },
+    { target: '', rel: '' },
+  ]
+  const page = new Map<string, object>()
+  const foot = {
+    querySelectorAll: () => links,
+    remove: () => page.delete('.daf-foot'),
+  }
+  const container = {
+    ownerDocument: {
+      defaultView: {
+        mountDaf() {
+          page.set('.daf-frame', {})
+          page.set('.daf-foot', foot)
+        },
+      },
+    },
+    querySelector: (selector: string) => page.get(selector),
+  } as unknown as HTMLElement
+  await loadDaf(container, () => {})
+  expect(page.get('.daf-foot')).toBe(foot)
+  for (const link of links) expect(link.target).toBe('_blank')
 })

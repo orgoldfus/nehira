@@ -128,8 +128,8 @@ At widths of 1024 CSS pixels and above, the printed page and the diagram
 appear side by side. Select a passage to follow its discussion or use the
 diagram to step through multiple explanations of the same passage. On
 smaller screens, use **תרשים** and **דף גמרא** to switch views in place.
-The reader keeps the TorahApp credit below the controls, outside the zoomed
-page. The printed page stays mounted while studying this amud.
+The printed page stays mounted while studying this amud. The original
+bilingual TorahApp credit appears at the foot of the page and zooms with it.
 
 Free reading requests saved data in the background with `?saved`. These
 requests skip mapping and lesson generation. The wide view loads the lesson

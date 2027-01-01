@@ -116,28 +116,8 @@ header button[aria-pressed='true'] {
   pointer-events: none;
   color: #454039;
 }
-.credit {
-  color: #58697a;
-  font:
-    12px/1.3 'Heebo Variable',
-    sans-serif;
-  text-align: center;
-  text-wrap: balance;
-}
-.credit p {
-  margin: 8px 0 0;
-}
-.credit a {
-  color: #315980;
-  text-underline-offset: 2px;
-}
-@media (max-height: 540px) and (min-width: 550px) {
-  .credit {
-    grid-column: 1/-1;
-  }
-  .credit p {
-    margin-top: 2px;
-  }
+.paper .daf-foot a {
+  color: inherit;
 }
 .status {
   direction: rtl;

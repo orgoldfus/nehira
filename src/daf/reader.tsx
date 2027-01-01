@@ -46,7 +46,6 @@ export function Reader({
   failed,
   retry,
 }: ReaderProps) {
-  const credit = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -86,7 +85,7 @@ export function Reader({
     })
     observer.observe(stage.current!)
     const page = paper.current!
-    loadDaf(page, credit.current!, (i) => {
+    loadDaf(page, (i) => {
       if (i >= 0 && i < total && !dragged.current) onPassage.current(i)
     }).then(
       () => {
@@ -316,7 +315,6 @@ export function Reader({
             </button>
           )}
         </nav>
-        <div ref={credit} className="credit" dir="ltr" />
       </footer>
       {picker && !pane && (
         <GuidePicker
