@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import { locationOf } from '../study.ts'
 import { StudyMode } from '../StudyMode.tsx'
 import { regularLink } from './guide.ts'
 import { Reader, type ReaderProps } from './reader.tsx'
@@ -36,7 +37,10 @@ export function DafPane(props: ReaderProps & { visible: boolean }) {
       {props.visible && !root && (
         <div className="daf-pending">
           {!props.pane && (
-            <StudyMode active="daf" href={regularLink(props.selection)} />
+            <StudyMode
+              active="daf"
+              href={regularLink(props.pageRef, props.selection)}
+            />
           )}
           <div className="status" role="status">
             {root === undefined ? (
@@ -61,7 +65,7 @@ export function DafPane(props: ReaderProps & { visible: boolean }) {
         key={attempt}
         className={props.pane ? 'split-daf' : 'mobile-daf'}
         inert={!props.visible || !root}
-        title="דף גמרא – ברכות ב ע״א"
+        title={'דף גמרא – ' + locationOf(props.pageRef).caption}
         src="/daf/frame.html"
         onLoad={(event) =>
           setRoot(

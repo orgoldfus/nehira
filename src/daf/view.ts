@@ -2,9 +2,9 @@ export type Point = { x: number; y: number }
 export type Size = { width: number; height: number }
 export type View = Point & { scale: number }
 
-export function segmentIndex(ref: string) {
-  const match = /^2a:([1-9]\d*)$/.exec(ref)
-  return match ? Number(match[1]) - 1 : -1
+export function segmentIndex(ref: string, amud: string) {
+  const match = /^(\d+[ab]):([1-9]\d*)$/.exec(ref)
+  return match?.[1] === amud ? Number(match[2]) - 1 : -1
 }
 
 export function camera(screen: Size, paper: Size) {

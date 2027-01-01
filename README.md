@@ -137,18 +137,27 @@ For the introduction, the server separately gathers up to 5,000 characters of pr
 - The Nehira logo pairs the [Hebrew wordmark](public/nehira.svg) with an [open book](public/book.svg).
 - See [Artwork and generation prompt](ARTWORK.md) for details about the illustration.
 
-### Berakhot 2a prototype
+### Gemara reader
 
 Run `mise run build` and `OPENAI_API_KEY='' mise run start`, then open
-[Berakhot 2a](http://127.0.0.1:5173/daf/index.html). The reader fetches the
+any amud with **לפתיחת דף הגמרא**. Direct links carry the Sefaria ref, for
+example [Shabbat 88a](http://127.0.0.1:5173/daf/index.html?ref=Shabbat.88a).
+Old links without a ref still open Berakhot 2a. The reader fetches the
 [experimental TorahLM layout](https://torahlm.org/daf/api) and TorahApp
 renderer directly in the browser. It requires internet access. The reader
 retains the provider's credit and uses the William Davidson edition for
 noncommercial study. No layout data goes into SQLite.
 
+If the provider lacks a layout (currently including Niddah) or cannot
+highlight a segment, **עימוד חלופי · ספריא** identifies a reading layout
+using the same Sefaria Gemara segments as the diagram. The browser adds
+Rashi and Tosafot in the margins when available. Only the Gemara is
+interactive in either layout.
+
 At widths of 1024 CSS pixels and above, the printed page and the diagram
 appear side by side. Select a passage to follow its discussion or use the
-diagram to step through multiple explanations of the same passage. On
+diagram to step through multiple explanations of the same passage.
+Crossing an amud boundary follows the citation to its local segment. On
 smaller screens, use **תרשים** and **דף גמרא** to switch views in place.
 The printed page stays mounted while studying this amud. The original
 bilingual TorahApp credit appears at the foot of the page and zooms with it.
@@ -164,8 +173,7 @@ Railway creates an isolated volume for each `*-pr-<number>` environment.
 On its first start the server downloads `nehira.sqlite` from the private
 review bucket, checks the database and installs it only if the file is absent.
 Subsequent deploys keep that PR's copy. Review environments disable model
-generation. On the mobile prototype branch, open `/index.html` for the
-regular study app and `/daf/index.html` for the reader.
+generation. The page picker and direct reader links work as in production.
 
 The service uses two server-only JSON variables with fields `endpoint`,
 `bucketName`, `region`, `accessKeyId` and `secretAccessKey`.

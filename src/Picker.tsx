@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ArrowLeft, ChevronDown, ChevronRight, Search, X } from 'lucide-react'
+import {
+  BookOpen,
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  Search,
+  X,
+} from 'lucide-react'
 import { hebrew, locationOf, pages } from './study.ts'
 import { changeDaf, filterBooks } from './navigation.ts'
 import './BookPicker.css'
+import { StudyLink } from './StudyMode.tsx'
+import { dafLink } from './daf/guide.ts'
 
 const compact = globalThis.window?.matchMedia('(max-width: 650px)')
 
@@ -382,6 +391,9 @@ function PageForm({ draft, setDraft }: PageChoice) {
       <button className="primary">
         לרשימת הסוגיות <ArrowLeft />
       </button>
+      <StudyLink className="open-daf" href={dafLink(draft)}>
+        <BookOpen aria-hidden="true" /> לפתיחת דף הגמרא
+      </StudyLink>
     </form>
   )
 }

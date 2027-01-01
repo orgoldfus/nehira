@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ChevronLeft,
+  ChevronDown,
   ChevronUp,
   Network,
   BookOpen,
@@ -12,12 +13,14 @@ import {
 } from 'lucide-react'
 import { refit, highlight, loadDaf } from './torah.ts'
 import { camera, type Point, type View } from './view.ts'
+import { locationOf, pages, type SourcePage } from '../study.ts'
+import { TextPage, textHighlight } from './TextPage.tsx'
 import { GuidePicker } from './GuidePicker.tsx'
 import { StudyMode, StudyLink } from '../StudyMode.tsx'
 import {
   atSegment,
   atStep,
-  total,
+  dafLink,
   regularLink,
   type Guide,
   type Position,
@@ -26,6 +29,9 @@ import {
 const initial: View = { x: 0, y: 0, scale: 1 }
 
 export type ReaderProps = {
+  pageRef: string
+  page?: SourcePage
+  pageError: boolean
   pane: boolean
   picker: boolean
   showPicker: (open: boolean) => void
@@ -37,6 +43,9 @@ export type ReaderProps = {
 }
 
 export function Reader({
+  pageRef,
+  page,
+  pageError,
   pane,
   picker,
   showPicker,
@@ -48,9 +57,19 @@ export function Reader({
 }: ReaderProps) {
   const stage = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [layout, setLayout] = useState<number | 'fallback'>()
+  const fallback = layout === 'fallback'
+  const total = page?.text.length || (typeof layout === 'number' ? layout : 0)
+  const { book, caption } = locationOf(pageRef)
+  const refs = useMemo(() => pages(book), [book])
+  const side = refs.indexOf(pageRef)
   const [expanded, expand] = useState(false)
-  const { index, guide, step } = selection
+  const { guide, step } = selection
+  const index = selection.index < total ? selection.index : 0
+  const previous = guide
+    ? guide.previous
+    : refs[side - 1] && dafLink(refs[side - 1])
+  const next = guide ? guide.next : refs[side + 1] && dafLink(refs[side + 1])
   const current = guide && guide.steps[step].step
   const count = guide?.steps.length ?? total
   const number = step ?? index
@@ -60,7 +79,9 @@ export function Reader({
     expand(false)
   }
   const onPassage = useRef<(i: number) => void>(() => {})
-  onPassage.current = (i) => select(atSegment(selection, i))
+  onPassage.current = (i) => {
+    if (i >= 0 && i < total && !dragged.current) select(atSegment(selection, i))
+  }
   function advance(delta: number) {
     const n = number + delta
     select(guide ? atStep(guide, n) : { index: n })
@@ -71,7 +92,7 @@ export function Reader({
   const fingers = useRef(new Map<number, Point>()).current
   const dragged = useRef(false)
   const lastTap = useRef(0)
-  const ready = status === 'ready'
+  const ready = fallback ? !!page : !!layout
   const [pageSize, setPageSize] = useState({ width: 1, height: 1 })
   const controls = useMemo(() => camera(size, pageSize), [size, pageSize])
   const full = view.scale <= controls.full.scale + 0.001
@@ -84,32 +105,56 @@ export function Reader({
       })
     })
     observer.observe(stage.current!)
-    const page = paper.current!
-    loadDaf(page, (i) => {
-      if (i >= 0 && i < total && !dragged.current) onPassage.current(i)
-    }).then(
-      () => {
-        setPageSize({ width: page.offsetWidth, height: page.offsetHeight })
-        setStatus('ready')
-      },
-      () => setStatus('error'),
-    )
     return () => observer.disconnect()
   }, [])
 
-  const focus = useCallback(() => {
-    try {
-      setView(controls.focus(highlight(paper.current!, index)))
-    } catch {
-      setStatus('error')
-    }
-  }, [controls, index])
   useEffect(() => {
-    if (ready && size.width) focus()
-  }, [ready, focus, size.width])
+    const controller = new AbortController()
+    loadDaf(
+      paper.current!,
+      pageRef,
+      (i) => onPassage.current(i),
+      controller.signal,
+    ).then(
+      (count) => {
+        if (!controller.signal.aborted) setLayout(count)
+      },
+      () => {
+        if (!controller.signal.aborted) setLayout('fallback')
+      },
+    )
+    return () => controller.abort()
+  }, [pageRef])
 
   useEffect(() => {
     if (!ready) return
+    const sheet = paper.current!
+    const observer = new ResizeObserver(() => {
+      setPageSize({ width: sheet.offsetWidth, height: sheet.offsetHeight })
+    })
+    observer.observe(sheet)
+    return () => observer.disconnect()
+  }, [ready, fallback])
+
+  const focus = useCallback(() => {
+    const sheet = paper.current!
+    if (fallback) {
+      setView(controls.focus(textHighlight(sheet)))
+      return
+    }
+    try {
+      setView(controls.focus(highlight(sheet, pageRef, index)))
+    } catch {
+      // Some segments appear in notes only and have no printable range.
+      setLayout('fallback')
+    }
+  }, [controls, index, pageRef, fallback])
+  useEffect(() => {
+    if (ready && size.width && pageSize.width > 1) focus()
+  }, [ready, focus, size.width, pageSize.width])
+
+  useEffect(() => {
+    if (!ready || fallback) return
     const fonts = paper.current!.ownerDocument.fonts
     function refitPage(event: FontFaceSetLoadEvent) {
       if (
@@ -125,7 +170,7 @@ export function Reader({
     }
     fonts.addEventListener('loadingdone', refitPage)
     return () => fonts.removeEventListener('loadingdone', refitPage)
-  }, [ready, focus])
+  }, [ready, focus, fallback])
 
   function toggle() {
     if (full) focus()
@@ -174,13 +219,19 @@ export function Reader({
     <main className={pane ? 'pane' : undefined}>
       <header>
         <span className="logo" role="img" aria-label="נהירא" />
-        <h1>ברכות ב ע״א</h1>
+        <h1>
+          <StudyLink href={'/index.html#pick/' + pageRef}>
+            {caption}
+            <ChevronDown />
+          </StudyLink>
+          {fallback && <small>עימוד חלופי · ספריא</small>}
+        </h1>
         {pane ? (
           <button disabled={!ready} onClick={focus}>
             <Focus /> מיקוד בקטע
           </button>
         ) : (
-          <StudyMode active="daf" href={regularLink(selection)} />
+          <StudyMode active="daf" href={regularLink(pageRef, selection)} />
         )}
         <button
           aria-label="הגדלה"
@@ -227,6 +278,7 @@ export function Reader({
         }}
       >
         <div
+          key={fallback ? 'text' : 'layout'}
           ref={paper}
           className="paper"
           data-moving={moving}
@@ -234,10 +286,14 @@ export function Reader({
             visibility: ready ? 'visible' : 'hidden',
             transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
           }}
-        />
+        >
+          {fallback && page && (
+            <TextPage page={page} index={index} select={onPassage.current} />
+          )}
+        </div>
         {!ready && (
           <div className="status" role="status">
-            {status === 'loading' ? (
+            {!fallback || !pageError ? (
               'טוען את צורת הדף…'
             ) : (
               <>
@@ -294,20 +350,31 @@ export function Reader({
           ))}
         </div>
         <nav>
-          <button disabled={!ready || !number} onClick={() => advance(-1)}>
-            <ChevronRight /> הקודם
-          </button>
+          {ready && !number && previous ? (
+            <StudyLink href={previous}>
+              <ChevronRight />
+              עמוד קודם
+            </StudyLink>
+          ) : (
+            <button disabled={!ready || !number} onClick={() => advance(-1)}>
+              <ChevronRight /> הקודם
+            </button>
+          )}
           <strong aria-live="polite">
-            {current ? 'שלב' : 'קטע'} {number + 1} מתוך {count}
+            {count > 0 && (
+              <>
+                {current ? 'שלב' : 'קטע'} {number + 1} מתוך {count}
+              </>
+            )}
           </strong>
-          {guide?.continues && number === count - 1 ? (
-            <StudyLink href={guide.href}>
-              לסוגיה המלאה
+          {ready && next && number === count - 1 ? (
+            <StudyLink href={next}>
+              עמוד הבא
               <ChevronLeft />
             </StudyLink>
           ) : (
             <button
-              disabled={!ready || number === count - 1}
+              disabled={!ready || number >= count - 1}
               onClick={() => advance(1)}
             >
               הבא
