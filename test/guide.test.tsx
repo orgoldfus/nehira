@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { route } from '../src/navigation.ts'
 import { StudyMode } from '../src/StudyMode.tsx'
 import { Diagram } from '../src/Diagram.tsx'
+import { DafPane } from '../src/daf/Split.tsx'
 import {
   atSegment,
   atStep,
@@ -51,6 +52,25 @@ const lesson: GuideLesson = {
   ],
 }
 const guide = { ...pageGuide(lesson), title: 'סוגיה', href: '#' }
+
+test('the mobile reader offers the diagram while the external renderer is pending', () => {
+  const render = (visible: boolean) =>
+    renderToStaticMarkup(
+      <DafPane
+        pane={false}
+        visible={visible}
+        selection={{ index: 8 }}
+        select={() => {}}
+        picker={false}
+        showPicker={() => {}}
+        failed={false}
+        retry={() => {}}
+      />,
+    )
+  expect(render(true)).toContain('href="/index.html#Berakhot.2a/9"')
+  expect(render(true)).toContain('role="status"')
+  expect(render(false)).not.toContain('role="status"')
+})
 
 test('two diagram nodes can open the same passage without losing the selected step', () => {
   expect(readerLink(lesson, first)).toBe('/daf/index.html?segment=13&step=1')

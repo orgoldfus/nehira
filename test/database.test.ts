@@ -248,6 +248,12 @@ test('legacy lessons keep their diagram and refresh prose only after a commentar
     },
   })
   const read = () => library.readLesson(ref, 1)
+  const preview = () => library.readLesson(ref, 1, true)
+  expect(await preview()).toMatchObject({
+    incomplete: true,
+    summary: result.summary,
+  })
+  expect(calls).toBe(0)
   expect((await read())?.summary).toBe(result.summary)
   expect(db.lesson(key)).toStrictEqual(result)
   expect((await read())?.summary).toBe('פירושים 1')
@@ -256,11 +262,17 @@ test('legacy lessons keep their diagram and refresh prose only after a commentar
   ])
   expect(calls).toBe(2)
   offline = false
+  expect(await preview()).toMatchObject({
+    incomplete: true,
+    summary: 'פירושים 1',
+  })
+  expect(calls).toBe(2)
   const updated = await read()
   expect(updated?.summary).toBe('פירושים 2')
   expect(updated?.rows).toStrictEqual(result.rows)
   expect(updated?.sources.map((s) => s.ref)).toStrictEqual([ref])
   expect(await read()).toStrictEqual(updated)
+  expect(await preview()).toStrictEqual(updated)
   expect(calls).toBe(3)
   expect(db.lesson(key)?.retryAids).toBe(false)
 })

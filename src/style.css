@@ -1074,9 +1074,16 @@ dialog a.show-daf {
   border: 0;
   background: var(--paper);
 }
-.mobile-daf[inert] {
+#root > iframe[inert] {
   visibility: hidden;
 }
-#root:has(> .mobile-daf:not([inert])) > :not(iframe) {
+#root:has(> .mobile-daf:not([inert]), > .daf-pending + .mobile-daf) > header {
   display: none;
+}
+.daf-pending {
+  padding: 24px 12px;
+}
+.daf-pending:has(+ .split-daf),
+.split-daf {
+  grid-area: 2 / 1;
 }

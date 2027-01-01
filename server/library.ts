@@ -168,11 +168,12 @@ export function createLibrary(
       }
       if (
         previous &&
-        (savedOnly ||
-          !services.canGenerate ||
-          (saved?.aids && !saved.retryAids))
+        (!services.canGenerate || (saved?.aids && !saved.retryAids))
       )
         return previous
+      // Let the reader display cached prose, but allow the next explicit
+      // lesson request to retry missing commentary.
+      if (savedOnly && previous) return { ...previous, incomplete: true }
       if (!services.canGenerate) throw Error('No model configured')
       const { aids, retry } = await readCommentaries(topic.parts, readSource)
       const credits = aids.map((aid) => aid.source)
